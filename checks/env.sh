@@ -32,8 +32,8 @@ WASM_MERGE=${WASM_MERGE:-$( [ -x "$lw_brew/wasm-merge" ] && echo "$lw_brew/wasm-
 # One slot pool for every agent and session (checks/sem.sh); not under $TMPDIR,
 # which differs per session and gave each agent its own set of slots.
 LW_SEM=${LW_SEM:-/tmp/lw-sem-$(id -u)}
-# The cache of each issue's workflow state (checks/state.sh). Durable, outside
-# the tree and outside /tmp; the issue itself is the store.
+# Each issue's workflow state (checks/state.sh): the local journal, which is
+# the store, and its caches. Durable, outside the tree and outside /tmp.
 LW_STATE=${LW_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/let-go-wasmgc}
 # This machine's own settings, untracked (for one, LW_SLOTS=1 while memory is
 # tight): sourced last, so they override the defaults above.
