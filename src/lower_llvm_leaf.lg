@@ -275,8 +275,9 @@
 ;; and make a float raise. Natively the bit ops and the i64 intrinsics
 ;; reject a non-int; the :add/:lt family (upstream's, kept here) and a
 ;; callee sig typed from it do not, so there a float that native lg computes
-;; with raises. The inference is flow-insensitive: a param read as an int on
-;; one branch only is typed :int (one passed on to a block param is not).
+;; with raises. A param is typed :int only when an int read lies on every
+;; path from entry; one read on some branches only, or passed on to a
+;; block param, stays boxed.
 ;; The driver's boxing fixpoint re-boxes a program param a caller passes
 ;; boxed; a runtime fn's param stays :int.
 ;; A callee is read by its recorded sig, which the analysis cache keys on
@@ -293,9 +294,8 @@
 ;; intrinsic; a :type :int position missing here (host-write's fd, a case
 ;; over 1 and 2; type-anc's j, an nth) does not count. Natively those
 ;; positions raise on a non-int, so on each path that reaches the use,
-;; typing the param :int moves where a non-int is refused, not whether. On
-;; a path that skips the use the fn now refuses what native accepts (the
-;; inference is flow-insensitive, as above).
+;; typing the param :int moves where a non-int is refused, not whether; a
+;; use some path skips types nothing, as above.
 (def ^:private checked-int-args
   {"array-new" #{1} "aget" #{2} "aset!" #{2} "array-copy" #{2 4 5}
    "fix" #{0} "i32-wrap" #{0} "bytes-new" #{0} "bget" #{1} "bset!" #{1 2}
@@ -350,30 +350,56 @@
                          (ir/branch-target-args (ir/cond-target-false a)))
       nil)))
 
+(defn- block-succs
+  "{block [successor]} of f; a return, a throw or a recur has none."
+  [f]
+  (binding [lw/*f* f]
+    (into {} (for [b (ir/blocks f)] [b (map :target (lw/ll-term-edges b))]))))
+
+(defn- inst-blocks
+  "{nid block} over f's instructions and terminators."
+  [f]
+  (into {} (for [b (ir/blocks f) nid (cons (ir/block-term b f) (ir/block-insts b f)) :when nid] [nid b])))
+
+(defn- escapes?
+  "Does a path from f's entry reach a block with no successor without
+   entering a block of stops?"
+  [f succ stops]
+  (let [entry (ir/entry-block f)]
+    (and (not (contains? stops entry))
+         (loop [seen #{entry} todo [entry]]
+           (when-let [x (peek todo)]
+             (if (empty? (succ x))
+               true
+               (let [nx (remove #(or (contains? stops %) (seen %)) (succ x))]
+                 (recur (into seen nx) (into (pop todo) nx)))))))))
+
 (defn- param-type
-  ":int when nid has users and each reads it as an int, else :unknown. A
-   branch passing nid to a block param does not read it as an int."
-  [f nid]
+  ":int when nid has users, each reads it as an int, and every path from
+   entry passes one of them, else :unknown. An int read some path skips
+   bounds nothing at entry: native returns there where the unbox would
+   raise. A branch passing nid to a block param does not read it as an int."
+  [f succ blk nid]
   (let [n (ir/inst-count f)]
-    (loop [u 0 t :unknown]
-      (cond (>= u n) t
+    (loop [u 0 reads #{}]
+      (cond (>= u n) (if (and (seq reads) (not (escapes? f succ reads))) :int :unknown)
             (some (fn [r] (= r nid)) (branch-args f u)) :unknown
-            (not (some (fn [r] (= r nid)) (ir/refs u f))) (recur (inc u) t)
-            (or (contains? int-users (ir/op u f)) (int-call-arg? f u nid)) (recur (inc u) :int)
+            (not (some (fn [r] (= r nid)) (ir/refs u f))) (recur (inc u) reads)
+            (or (contains? int-users (ir/op u f)) (int-call-arg? f u nid)) (recur (inc u) (conj reads (blk u)))
             :else :unknown))))
 
 (defn- infer-i64-params
   "Join each param's type into state, skipping those upstream skips (a
    type hint) and those kept boxed (lw/*box-param-idx*)."
   [f state]
-  (let [arg-types (ir/fn-arg-types f)]
+  (let [arg-types (ir/fn-arg-types f) succ (delay (block-succs f)) blk (delay (inst-blocks f))]
     (reduce (fn [s nid]
               (if (= :load-arg (ir/op nid f))
                 (let [idx (ir/aux nid f)
                       explicit (when (and (vector? arg-types) (< (int idx) (count arg-types))) (nth arg-types (int idx)))
                       t (if (or (contains? lw/*box-param-idx* idx) (and explicit (not= explicit :unknown)))
                           :unknown
-                          (param-type f nid))]
+                          (param-type f @succ @blk nid))]
                   (if (= :unknown t) s (lat/join-inst-type! s nid t)))
                 s))
             state (ir/block-insts (ir/entry-block f) f))))

@@ -145,6 +145,9 @@
     ;; passed on to a block param (an if's join, a loop's): read as an int
     ;; on one path only, so (h 1.5 false) is 1.5
     (defn h [x flag] (if flag (bit-and x 1) x))
+    ;; read as an int on one path only, with no block param between: a
+    ;; skipped use bounds nothing at entry, so (skipped 1.5 false) is nil
+    (defn skipped [x flag] (when flag (bit-and x 1)))
     (defn via-loop [x ^long n] (loop [i 0 a x] (if (< i n) (recur (unchecked-add i 1) (bit-and x 3)) a)))
     ;; an index arch/bget checks is read as an int, unless also passed boxed
     (defn bidx [b o] (arch/bget b o))
@@ -159,12 +162,12 @@
     (fn []
       (driver/analyze-program! (vec (mapcat driver/expand-defn i64-forms)) '(defn _main [] nil) #{} false nil)
       (mapv (fn [[v argc]] (:params (sig-of v argc)))
-            [[#'mask 1] [#'shr8 1] [#'to-f 1] [#'via-mask 1] [#'via-to-f 1] [#'h 2] [#'via-loop 2]
+            [[#'mask 1] [#'shr8 1] [#'to-f 1] [#'via-mask 1] [#'via-to-f 1] [#'h 2] [#'skipped 2] [#'via-loop 2]
              [#'bidx 2] [#'bidx-to-f 2]]))))
 
 (deftest infers-i64-params-on-llvm-only
-  (is (= [[:int] [:int] [:box] [:int] [:box] [:box :box] [:box :int] [:box :int] [:box :box]] (i64-params :llvm)))
-  (is (= [[:box] [:box] [:box] [:box] [:box] [:box :box] [:box :int] [:box :box] [:box :box]] (i64-params :gc))))
+  (is (= [[:int] [:int] [:box] [:int] [:box] [:box :box] [:box :box] [:box :int] [:box :int] [:box :box]] (i64-params :llvm)))
+  (is (= [[:box] [:box] [:box] [:box] [:box] [:box :box] [:box :box] [:box :int] [:box :box] [:box :box]] (i64-params :gc))))
 
 ;; Over a restored library, a program fn calling a runtime leaf is a leaf,
 ;; one calling a runtime fn that is not one is not.
