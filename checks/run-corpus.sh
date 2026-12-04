@@ -31,8 +31,8 @@
 #              soon as it and all earlier ones are done), and the summary line
 #              and exit code are computed from the same per-program results.
 #              Each program holds one machine-wide slot (checks/sem.sh,
-#              LW_SLOTS, default 4) so concurrent runs by several agents queue
-#              instead of oversubscribing the machine.
+#              LW_SLOTS, sized by checks/env.sh) so concurrent runs by
+#              several agents queue instead of oversubscribing the machine.
 #
 # Limits (checks/limit.sh). Each run of a program, native or backend, gets
 # 5 s of CPU and 30 s on the clock. Each compile gets 300 s on the clock
