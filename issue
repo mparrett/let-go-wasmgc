@@ -1,0 +1,18 @@
+id: e83c085
+v: 2
+title: llvm: a direct call of pos? ignores an altered root
+status: open
+priority: medium
+created: 2026-12-04T01:46:03Z
+updated: 2026-12-04T01:46:03Z
+author: Norman Nunley, Jr
+assignee: Norman Nunley, Jr
+hash_source: content
+description: An alter-var-root of pos? does not reach a direct call on the llvm lane. Repro:
+ 
+ (defn f1 [x] (pos? x))
+ (println (f1 1))
+ (alter-var-root (var pos?) (fn [f] (fn [x] :altered)))
+ (println (f1 1))
+ 
+ Native lg prints true then :altered; checks/native-run.sh prints true twice, on main and on the llvm-leaves branch. not, zero?, int?, map?, sorted? and delay? reach the altered root, so the direct call of pos? is lowered without the rooted-call check (rooted-call? / native-opcode-calls in src/lower_wasm.lg is where to look). The owning corpus file is corpus/review4/fix-backend/alter-var-root-native-call.lg; add pos? there with the fix.
