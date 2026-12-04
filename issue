@@ -20,3 +20,4 @@ description: P10.6/#43 represent a defrecord instance as a map carrying :lw/type
 [2026-11-19T21:33:37Z] Matt Parrett: Please take it; we don't have the llvm half. Sorry for the red P13.9: #76's proof ran the GC rows only, and `records.lg` being a common corpus meant the llvm lane needed to run it before merge too.
  
  One thing to fold in: #118 (open, waiting on review) adds a `sort` line to `records.lg` (`sort` and `sort-by` on a record, through `first`/`second`), so the port can be judged against that line as well. And git-issue:746a745 records that wasm's record entries are map entries where native's are vectors; whichever way that settles, both lanes should land the same.
+[2026-12-04T14:50:24Z] Matt Parrett: Fixed by #76 (D234), merged 2026-11-19: a defrecord instance is its own runtime kind, so dissoc, equality and printing match native. The llvm side followed in #119.
