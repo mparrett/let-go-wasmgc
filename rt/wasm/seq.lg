@@ -160,7 +160,7 @@
   (set-kind-hooks! 2 (wasm/null) seq-fn count-fn equiv-fn hash-fn))
 
 (defn set-print-hook!
-  "Install the printer that hashing non-int Range/Repeat/PVecSeq elements
+  "Install the printer that hashing an exception, a Reduced or a chunk
    needs (Go hashes those kinds by FNV over String()): a Fn called as (f x)
    returning a Str of x's readable form. wasm.core's install! passes
    wasm.str's pr-str; seq.lg cannot require wasm.str."
@@ -1024,6 +1024,22 @@
 (defn- nil-list-equivalent? [a b]                        ; nilListEquivalent (lang.go:1361)
   (let [ka (kind a) kb (kind b)] (if (if (= ka 0) (= kb 2) false) true (if (= ka 2) (= kb 0) false))))
 
+;; vectorEqualsSequential (vector.go, nooga/let-go#1113): a vector's Equals
+;; against a value that is not a vector takes any Seq (a list, cons, lazy seq,
+;; range, a vector's or a map's seq) element by element, as `=` does from
+;; either side; a string, nil, a map or a set it never equals.
+(defn vec-equals-seq [a b]
+  (if (seq-kind? (kind b))
+    (let [a (if (= 23 (kind a)) (entry-vec a) a) n (pv/vcount a)]
+      (loop [i 0 s (to-seq b)]
+        (if (< i n)
+          (if (if (wasm/null? s) true (= 2 (kind s)))
+            false
+            (let [v (pv/vnth a i) ov (s-first s)]
+              (if (if (nil-list-equivalent? v ov) true (equiv? v ov)) (recur (inc i) (s-next s)) false)))
+          (if (wasm/null? s) true (= 2 (kind s))))))
+    false))
+
 ;; The scalar boxes (valueEquals' fast paths): Str by bytes, Char by rune,
 ;; Float by == (NaN unequal, -0.0 = 0.0), Kw/Sym by text. Int x Float is
 ;; false, as native: (= 1 1.0) and {1 :a 1.0 :b} keep two keys.
@@ -1184,11 +1200,23 @@
                     (wasm/trap "wasm.seq: hashing this seq prints its elements; no print hook installed (wasm.core/install!)")
                     (fnv-bytes h (wasm/get Str 0 (invoke1 p x))))))))
 
-(defn- fnv-walk [h s sep-first]                          ; "e1 e2 ...", walking s with s-next
-  (loop [s s h h first? sep-first]
-    (if (wasm/null? s) h (recur (s-next s) (fnv-elem (if first? h (fnv-byte h 32)) (s-first s)) false))))
-
 (declare hash*)
+
+;; mixK1 and mixH1 (hash.go:118-129), the Murmur3 body steps; wasm.str has
+;; its own copies, which seq.lg cannot require.
+(defn- mm-k1 [k]
+  (let [k (bit-and (wasm/i64-mul k 0xcc9e2d51) 0xffffffff)
+        k (bit-and (bit-or (bit-shift-left k 15) (unsigned-bit-shift-right k 17)) 0xffffffff)]
+    (bit-and (wasm/i64-mul k 0x1b873593) 0xffffffff)))
+(defn- mm-h1 [h k]
+  (let [h (bit-xor h k)
+        h (bit-and (bit-or (bit-shift-left h 13) (unsigned-bit-shift-right h 19)) 0xffffffff)]
+    (bit-and (wasm/i64-add (wasm/i64-mul h 5) 0xe6546b64) 0xffffffff)))
+;; hashDefinition (hash.go): the kind's name by hashString, then each part
+(defn- hash-definition1 [name a]
+  (mix-finish (mm-h1 (fnv-bytes 2166136261 name) (mm-k1 a))))
+(defn- hash-definition [name a b]
+  (mix-finish (mm-h1 (mm-h1 (fnv-bytes 2166136261 name) (mm-k1 a)) (mm-k1 b))))
 
 (defn- hash-ordered [s]                                  ; hashOrdered (hash.go:108): EmptyList counts as one nil
   (loop [s s h 1]
@@ -1212,20 +1240,15 @@
           ;; ArrayVector.Hash folds its elements, so [] is mixFinish(1); a
           ;; PersistentVector hashes its seq, so its [] is ()'s hash (H1, D73)
           (= k 11) (if (if (= 0 (pv/vcount x)) (= 0 (pv/vpkind x)) false) (mix-finish 1) (hash-ordered (vec-seq x)))
-          ;; Range, InfiniteRange, Repeat, PersistentVectorSeq are not Hashable:
-          ;; FNV-1a of String() (hash.go:31)
-          (= k 7) (fnv-byte (fnv-walk (fnv-byte 2166136261 40) x true) 41)
-          (= k 8) (fnv-bytes 2166136261 (wasm/bytes-of-string "(range ...)"))
-          (= k 9) (let [n (wasm/get Repeat 0 x) v (wasm/get Repeat 1 x)]
-                    (fnv-byte (loop [i n h (fnv-byte 2166136261 40)]
-                                (if (> i 0) (recur (dec i) (let [h (fnv-elem h v)] (if (> i 1) (fnv-byte h 32) h))) h))
-                              41))
-          (if (= k 10) (pvs-array? x) false)                ; ArrayVectorSeq.String(): "(e_i ...)" from i
-          (fnv-byte (fnv-walk (fnv-byte 2166136261 40) x true) 41)
-          (= k 10) (let [h (fnv-bytes 2166136261 (wasm/bytes-of-string "(seq ["))
-                         v (wasm/get PVecSeq 0 x)]       ; prints the WHOLE vector, not from i (persistent_vector.go:748)
-                     (fnv-bytes (fnv-walk h (vec-seq v) true) (wasm/bytes-of-string "])")))
-          (= k 27) (fnv-byte (fnv-walk (fnv-byte 2166136261 40) x true) 41) ; MapSeq/SetSeq.String(): "(e_i ...)"
+          ;; Range, InfiniteRange, Repeat, PersistentVectorSeq, MapSeq and SetSeq are
+          ;; not Hashable (computeHash, hash.go:45, nooga/let-go#1113): a finite one
+          ;; hashes as an ordered collection, so it finds a list of = elements in a
+          ;; set; an infinite range or repeat hashes what defines it.
+          (= k 8) (hash-definition (wasm/bytes-of-string "range")
+                                   (hash-u64 (wasm/get InfiniteRange 0 x)) (hash-u64 (wasm/get InfiniteRange 1 x)))
+          (if (= k 9) (< (wasm/get Repeat 0 x) 0) false)
+          (hash-definition1 (wasm/bytes-of-string "repeat") (hash* (wasm/get Repeat 1 x)))
+          (if (= k 7) true (if (= k 9) true (if (= k 10) true (= k 27)))) (hash-ordered x)
           (= k 18) (unbox-int (invoke1 (hook 4 x) x))
           (= k 23) (hash* (entry-vec x))                     ; MapEntry.Hash is the ArrayVector's
           ;; An exception hashes by FNV of its String(). Atoms, volatiles and fns hash
