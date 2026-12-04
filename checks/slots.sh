@@ -6,9 +6,10 @@
 # Holders are the sem.sh processes themselves; the command shown is the child
 # they run (the lg compile or the test). A dead holder's slot is reclaimed by
 # the next sem.sh that wants one; --kill-dead removes them now.
-# Same LW_SLOTS / LW_SEM defaults as sem.sh.
+# LW_SLOTS and LW_SEM come from checks/env.sh, as sem.sh's do.
 set -uo pipefail
-n=${LW_SLOTS:-4}; d=${LW_SEM:-/tmp/lw-sem-$(id -u)}; d=${d%/}
+. "$(dirname "$0")/env.sh"
+n=$LW_SLOTS; d=${LW_SEM:-/tmp/lw-sem-$(id -u)}; d=${d%/}
 kill_dead=0
 case "${1:-}" in
   "") ;;

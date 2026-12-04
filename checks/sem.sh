@@ -14,7 +14,8 @@
 # /tmp/lw-sem-<uid>, is the same path in every shell, session and TMPDIR, so
 # the pool is machine-wide by construction (it used to sit under $TMPDIR,
 # which is per session: on 2026-10-08 three agents each had their own four
-# slots and the load reached 50). checks/env.sh exports the same default.
+# slots and the load reached 50). checks/env.sh computes and exports that
+# number; sem.sh sources it when LW_SLOTS is unset.
 # checks/slots.sh lists who holds the slots.
 # The held command runs under `nice -n ${LW_NICE:-10}` (an increment on the
 # caller's niceness, so 5 becomes 15): builds yield to the
@@ -51,11 +52,8 @@ if [ -n "${LW_SEM_HELD:-}" ]; then exec "$@"; fi
 got_ms=""
 sem_ms() { if [ -n "${EPOCHREALTIME:-}" ]; then local u=${EPOCHREALTIME/[.,]/}; echo $(( u / 1000 )); else perl -MTime::HiRes=time -e 'printf "%d\n", time*1000'; fi; }
 [ -z "${LW_SEM_TRACE:-}" ] || asked=$(sem_ms)
-mem_slots() {
-  local b; b=$(sysctl -n hw.memsize 2>/dev/null || awk '/^MemTotal:/ {print $2 * 1024}' /proc/meminfo 2>/dev/null)
-  b=$(( ${b:-0} / 8589934592 )); [ "$b" -lt 1 ] && b=1; [ "$b" -gt 4 ] && b=4; echo "$b"
-}
-n=${LW_SLOTS:-$(mem_slots)}; d=${LW_SEM:-/tmp/lw-sem-$(id -u)}; d=${d%/}; mkdir -p "$d"
+[ -n "${LW_SLOTS:-}" ] || . "$(dirname "$0")/env.sh"
+n=$LW_SLOTS; d=${LW_SEM:-/tmp/lw-sem-$(id -u)}; d=${d%/}; mkdir -p "$d"
 deadline=$(( $(date +%s) + ${LW_SEM_WAIT:-1800} ))
 got=""
 # a slot whose holder died, or that never recorded a pid (killed between
