@@ -165,9 +165,14 @@
             [[#'mask 1] [#'shr8 1] [#'to-f 1] [#'via-mask 1] [#'via-to-f 1] [#'h 2] [#'skipped 2] [#'via-loop 2]
              [#'bidx 2] [#'bidx-to-f 2]]))))
 
+;; Since nooga/let-go#1138, let-go's own infer-arg-types types a param that a
+;; bit op reads as :int on both targets (mask, h, skipped and via-loop's x);
+;; native bit ops refuse a non-Int, and the GC lane raises the same
+;; "bit-and expected Int" for a Float, a String or a BigInt there. The
+;; llvm-only rules still add shr8, via-mask and bidx.
 (deftest infers-i64-params-on-llvm-only
-  (is (= [[:int] [:int] [:box] [:int] [:box] [:box :box] [:box :box] [:box :int] [:box :int] [:box :box]] (i64-params :llvm)))
-  (is (= [[:box] [:box] [:box] [:box] [:box] [:box :box] [:box :box] [:box :int] [:box :box] [:box :box]] (i64-params :gc))))
+  (is (= [[:int] [:int] [:box] [:int] [:box] [:int :box] [:int :box] [:int :int] [:box :int] [:box :box]] (i64-params :llvm)))
+  (is (= [[:int] [:box] [:box] [:box] [:box] [:int :box] [:int :box] [:int :int] [:box :box] [:box :box]] (i64-params :gc))))
 
 ;; Over a restored library, a program fn calling a runtime leaf is a leaf,
 ;; one calling a runtime fn that is not one is not.
