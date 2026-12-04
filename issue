@@ -25,3 +25,4 @@ description: Gate 7 on main 7469958 fails P7.1 and P7.7 with the default environ
 
 ## Comments
 [2026-10-25T05:30:31Z] Matt Parrett: Fix is PR #73 (D231): the no-eval library gets its own cache prefix so the two variants coexist, rtlib_warm globs the variant it is about to build, and the P7.1 row carries LW_TEST_TIMEOUT 1200 by default. Measured at the head, default environment, serial: P7.6 exit 0 with both libraries left in the cache (F2), P7.7 22/22 in 47 s for the whole row (F2), P7.1 28/30 at bar 28 in 147 s with no "no backend summary" line (F3). F1 (the whole gate 7) is for the merged revision.
+[2026-12-04T14:50:24Z] Matt Parrett: Fixed by #73 (D231), merged 2026-11-12: gate 7 passes by default, with the eval and no-eval runtime-library caches kept apart.
