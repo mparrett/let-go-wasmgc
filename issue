@@ -8,6 +8,7 @@ updated: 2026-12-04T16:31:45Z
 author: Matt Parrett
 assignee: Matt Parrett
 hash_source: content
+role: wasm
 description: Native `(= [nil] (list ()))` and `(= [[nil]] (list (list ())))` are true (at dbccbf0f and at da4e1b01); on the GC target both are false. Top-level `=` between a vector and a list walks the elements with plain `=`, where native applies nilListEquivalent to each pair (nil and the empty list are equivalent inside a sequential comparison). Found while porting nooga/let-go#1113 for git-issue:080b77d; not caused by the pin.
  
  Facts that close it:
