@@ -8,6 +8,7 @@ updated: 2026-12-04T21:49:17Z
 author: Matt Parrett
 assignee: Matt Parrett
 hash_source: content
+role: llvm
 description: After an edit to rt/llvm/seq.lg, `checks/native-run.sh` kept printing the old runtime's output from the default `src/.rtlib`, while the same program built through a fresh `LW_RTLIB_DIR` printed the new output. Seen on branch pin-da4e1b01 (git-issue:080b77d) at aa1118f: `corpus/wasm/seq-equality.lg` under `checks/native-run.sh` gives the pre-#1113 hashes and set lookups with the default directory and MATCHes native with an empty one, so P13.9 failed on a stale library rather than on the change. The default directory already held `rtlib-llvm-c17efa92-*.edn` variants written after the edit, and the fresh run wrote `rtlib-llvm-c17efa92.edn`, so the key moved; the stale code comes from a step after the key, such as variant selection or the per-program object cache. Cause not established.
  
  Facts that close it:
