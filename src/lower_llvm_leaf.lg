@@ -196,6 +196,9 @@
   [{:keys [f var argc params ret func-vals]} sig-of trap-throws?]
   (when (and f var (int? argc))
     (binding [lw/*f* f lw/*memo* (atom {}) lw/*func-vals* (or func-vals #{})]
+      ;; call-of needs no var-table or root check of its own: a callee read
+      ;; through either is a :load-var in this body that leaf-op** refuses,
+      ;; and one refused instruction makes the whole body nil.
       (let [call-of (fn [nid]
                       (when (= :call (ir/op nid f))
                         (let [refs (ir/refs nid f) v (lw/ll-callee-var (first refs))
