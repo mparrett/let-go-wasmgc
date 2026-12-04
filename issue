@@ -24,3 +24,6 @@ description: The let-go pin moves from dbccbf0f (2026-11-02) to da4e1b01 (upstre
  Measurements that close it:
  
  - M1 size-boot for fib.clj, xsofy and legmacs at the old and new pin, same day, with revision and load average.
+
+## Comments
+[2026-12-04T21:49:57Z] Matt Parrett: PR #123 at a4d3b26. F1 holds (git grep names dbccbf0f only in the dated history notes and the size-boot tables the re-capture PR replaces); F2 every phase passes at the head, P13.9 against an empty LW_RTLIB_DIR (git-issue:d3770ae); F3 P9.1 is 1165, P8.0 and M1 wait for the re-capture PR after #120; F5 the two upstream changes this needed are #1113 (rt/wasm and rt/llvm equality and hash) and #1138 (the leaf check's bit-op params), and no workaround was removed: the constfold :eq rule from #92 stays until a separate check shows = symmetric on the GC target for every collection pair.
