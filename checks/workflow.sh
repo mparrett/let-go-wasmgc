@@ -16,8 +16,8 @@
 #                                  Each row's output is kept as <row>.log in
 #                                  $LW_ROW_LOGS (default: a new directory under
 #                                  $LW_STATE/rows, else $TMPDIR/rows), a `/` in
-#                                  a row id written `_`; a failing row's log
-#                                  path goes to stderr
+#                                  a row id written `_`; the directory, then
+#                                  each failing row's log path, go to stderr
 #   workflow.sh baseline [<row>...]  the same rows on $LW_STATE_BASE (default
 #                                  origin/main) with this tree's checks/ laid
 #                                  over it, in a throwaway worktree: a new
@@ -74,6 +74,7 @@ row_logs() {   # <suffix>: the directory a run's row logs go to, made, as an abs
 
 run_rows() {   # <tree> <logs> <row>...: run each row in <tree>, print `<row> <exit> <seconds>s`, keep its output as <logs>/<row>.log; exit 1 if any failed
   local tree=$1 logs=$2 id rc log start fail=0; shift 2
+  echo "rows: logs in $logs" >&2
   for id in "$@"; do
     log=$logs/${id//\//_}.log
     start=$SECONDS
@@ -193,6 +194,7 @@ selftest() {
   check 'rows prints each row and its exit, and fails on one failure' '[ $rc = 1 ] && [ "$(cut -d" " -f1,2 <<<"$out")" = "$(printf "good 0\nbad 1")" ]'
   check 'rows prints each row'"'"'s seconds' '! grep -vqE "^[^ ]+ [0-9]+ [0-9]+s$" <<<"$out"'
   check 'rows keeps every row'"'"'s output' 'grep -qx "ran good" "$t/logs/good.log" && grep -qx "ran bad" "$t/logs/bad.log"'
+  check 'rows names its log directory once on stderr' '[ "$(grep -c "^rows: logs in $t/logs$" "$t/rows.err")" = 1 ]'
   check 'rows names the failing row'"'"'s log on stderr' 'grep -q "bad exited 1; log: $t/logs/bad.log" "$t/rows.err" && ! grep -q "good exited" "$t/rows.err"'
   out=$(run_rows "$t/tree" "$t/logs" good/x 2>/dev/null)
   check 'a row id with / keeps its log' '[ "${out% *}" = "good/x 1" ] && grep -qx "ran good/x" "$t/logs/good_x.log"'
