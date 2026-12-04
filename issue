@@ -1,0 +1,11 @@
+id: ba3b021
+v: 2
+title: Measure the llvm cost of boxing nine runtime params after the leaf-typing fix
+status: open
+priority: medium
+created: 2026-12-04T20:06:14Z
+updated: 2026-12-04T20:06:14Z
+author: Norman Nunley, Jr
+assignee: Norman Nunley, Jr
+hash_source: content
+description: The #121 fix types a param :int only when every path from entry reads it as an int. Nine runtime fns lost the typing: set-elem!, node-dissoc, node-find, reader/str left-shift!, invoke-ifn*, range-chunk (start), init-secret (seed), w64! (v). Correctness rows pass; nobody has measured speed. Done when an llvm timing (xsofy turn latency, an xxh3 hashing bench, a hash-map lookup bench) on main against the parent of #121's merge is recorded here, through checks/quiet.sh, and any regression has its own issue.
