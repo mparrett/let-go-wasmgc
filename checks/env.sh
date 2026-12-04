@@ -35,5 +35,14 @@ LW_SEM=${LW_SEM:-/tmp/lw-sem-$(id -u)}
 # The cache of each issue's workflow state (checks/state.sh). Durable, outside
 # the tree and outside /tmp; the issue itself is the store.
 LW_STATE=${LW_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/let-go-wasmgc}
-export LW_ROOT LG LETGO XSOFY LEGMACS WASM_OPT WASM_MERGE LW_SEM LW_STATE
-unset lw_env_here lw_env_src lw_c lw_brew
+# This machine's own settings, untracked (for one, LW_SLOTS=1 while memory is
+# tight): sourced last, so they override the defaults above.
+[ -f "$LW_STATE/local.sh" ] && . "$LW_STATE/local.sh"
+# The slot pool's size (checks/sem.sh): one slot per 8 GB of physical memory,
+# from 1 to 4, unless set above. sem.sh and slots.sh both read this number.
+if [ -z "${LW_SLOTS:-}" ]; then
+  lw_mem=$(sysctl -n hw.memsize 2>/dev/null || awk '/^MemTotal:/ {print $2 * 1024}' /proc/meminfo 2>/dev/null)
+  LW_SLOTS=$(( ${lw_mem:-0} / 8589934592 )); [ "$LW_SLOTS" -lt 1 ] && LW_SLOTS=1; [ "$LW_SLOTS" -gt 4 ] && LW_SLOTS=4
+fi
+export LW_ROOT LG LETGO XSOFY LEGMACS WASM_OPT WASM_MERGE LW_SEM LW_STATE LW_SLOTS
+unset lw_env_here lw_env_src lw_c lw_brew lw_mem
