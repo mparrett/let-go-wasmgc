@@ -73,3 +73,4 @@ description: The GC runtime adopts let-go.lang.bignum (rt/let-go/lang, #62) as i
  F-2b.infer a runtime defn whose param is typed only by `+ - * inc dec < <= > >=` accepts a BigInt and a Ratio argument as native does: a case in the bignum-arith corpus through a runtime fn, `checks/oracle.sh` exits 0.
  
  The same probe found three gaps that are coercion, not arithmetic, and need their own rows in 2b's follow-ons: `(repeat 2N :a)` raises "repeat expected an Int", `(subvec [1 2 3] 1N)` raises "subvec expected Int start", and `(abs -5N)` raises "cannot abs let-go.lang.BigInt", where native answers `[:a :a]`, `[2 3]` and `5`.
+[2026-12-04T14:50:26Z] Matt Parrett: Status 2026-12-04: piece 2a landed as #72 (merged 2026-10-27). Piece 2b is still to do and nobody is on it now, so this goes back to open until it starts.
