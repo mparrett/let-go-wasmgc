@@ -70,16 +70,15 @@
 (defn- flag? [f] (= 1 (arch/get HFlag 0 f)))
 
 ;; Key hash and equality: hashValue and valueEquiv (hash.go:23, :143-210).
-;; valueEquiv is NOT lg's `=`. It is asymmetric: when its first operand has a
-;; Go Equals method (ArrayVector/PersistentVector/MapEntry, PersistentMap),
-;; that decides, and Equals takes only its own kind: a vector equals only a
-;; vector (elements by `=`), a map only a map (values by valueEquiv). Any
-;; other first operand falls back to `=`. So {:a [1]} != {:a '(1)} but
-;; {:a '(1)} = {:a [1]}, and (contains? #{[1]} '(1)) is true while
-;; (contains? #{'(1)} [1]) is false: lookups pass the probe first. One rule
-;; `=` lacks: nil and the empty list are equivalent (hash.go:161-163), so
-;; {nil 1} finds () in ordered mode; the HAMT never sees that pair together
-;; (hashes 0 and 1257683291). Identity (:165-168) is a shortcut only for
+;; valueEquiv is NOT lg's `=`. When its first operand has a Go Equals method
+;; (ArrayVector/PersistentVector/MapEntry, PersistentMap), that decides: a
+;; vector equals a vector or any Seq of = elements (nooga/let-go#1113; before
+;; it, only a vector), a map only a map (values by valueEquiv). Any other
+;; first operand falls back to `=`, so {:a [1]} = {:a '(1)} from either side
+;; and a set finds '(1) by [1] and [1] by '(1). One rule `=` lacks: nil and
+;; the empty list are equivalent (hash.go:161-163), so {nil 1} finds () in
+;; ordered mode; the HAMT never sees that pair together (hashes 0 and
+;; 1257683291). Identity (:165-168) is a shortcut only for
 ;; Go-comparable values: Equals has none, so a vector holding NaN is not
 ;; valueEquiv to itself.
 (declare mequiv)
@@ -108,7 +107,7 @@
         (arch/null? a) (= 2 (sq/kind b))
         (arch/null? b) (= 2 (sq/kind a))
         :else (let [k (sq/kind a)]
-                (cond (vec-like? k) (if (vec-like? (sq/kind b)) (vequals a b) false)
+                (cond (vec-like? k) (if (vec-like? (sq/kind b)) (vequals a b) (sq/vec-equals-seq a b))
                       (arch/is? HMap a) (if (arch/is? HMap b) (mequiv a b) false)
                       :else (sq/equiv? a b)))))
 
