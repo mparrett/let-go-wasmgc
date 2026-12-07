@@ -54,3 +54,4 @@ selftest:
 	@$(W)
 	@checks/subject-lint-cases.sh
 	@checks/comment-lint-cases.sh
+	@checks/oracle-cases.sh
