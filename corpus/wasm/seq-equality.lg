@@ -1,0 +1,10 @@
+;; A vector equals a sequential value from either side, inside a set or a map
+;; as at the top level, and a finite seq hashes as a list of the same elements
+;; (nooga/let-go#1113): the key test in wasm.phm and the seq arms of hash.
+(prn (= #{(list 1)} #{[1]}) (= #{[1]} #{(list 1)}) (= {:a [1]} {:a (list 1)}) (= {:a (list 1)} {:a [1]}))
+(prn (contains? #{(list 1)} [1]) (contains? #{[1]} (list 1)) (contains? #{[0 1 2]} (range 3)) (contains? #{(range 3)} [0 1 2]))
+(prn (= (hash (range 3)) (hash '(0 1 2))) (= (hash (seq [1 2])) (hash '(1 2))) (= (hash (repeat 2 :a)) (hash '(:a :a))))
+(prn (hash (range 3)) (hash (seq [1 2 3])) (hash (seq (vec (range 40)))) (hash (repeat 3 "x")) (hash (seq {:a 1})) (hash (seq #{7})))
+(prn (hash (range)) (hash (repeat :z)) (hash (repeat 0 1)))
+(prn (contains? #{[nil]} (list ())) (= [1 2] (lazy-seq (list 1 2))) (get {[1 2] :v} (map inc [0 1])))
+(prn (= [] (list)) (contains? #{[]} (list)) (get {[] :e} ()) (= [1] "1") (= [\a] "a"))
