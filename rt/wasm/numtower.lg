@@ -247,3 +247,26 @@
         (= 22 (sq/kind a)) (let [x (s/unbox-float a) y (tower-f64 b)] (cond (< x y) -1 (> x y) 1 :else 0))
         (= 22 (sq/kind b)) (let [x (tower-f64 a) y (s/unbox-float b)] (cond (< x y) -1 (> x y) 1 :else 0))
         :else (cmp (b/rat-compare (as-rat a) (as-rat b)))))
+
+;; ---------------------------------------------------------------------------
+;; vm.ToInt (numbers.go:1172) for the kinds the runtime's own Int and Float
+;; paths leave out (git-issue:eb95b5b). Its callers keep those paths and their
+;; refusals (repeat refuses a Boolean before ToInt) and ask here for the rest.
+
+(defn- int-of-f64 "intFromFloat64: NaN is 0, past int64 saturates." [f]
+  (if (= f f)
+    (cond (>= f 9.223372036854775807e18) 9223372036854775807
+          (< f -9.223372036854775808e18) -9223372036854775808
+          :else (wasm/f64-to-i64 f))
+    0))
+
+(defn to-int
+  "x as vm.ToInt answers it, boxed: a BigInt inside int64 as its value, a
+   Ratio or a BigDecimal through float64 truncated, a Boolean as 1 or 0. Null
+   for anything else, a BigInt outside int64 included (ToInt's false)."
+  [x]
+  (cond (bigint? x) (if (b/fits-i64? x) (sq/box-int (b/to-i64 x)) (wasm/null))
+        (ratio? x) (sq/box-int (int-of-f64 (b/rat->f64 x)))
+        (decimal? x) (sq/box-int (int-of-f64 (d/to-f64 x)))
+        (= 15 (sq/kind x)) (sq/box-int (if (sq/truthy? x) 1 0))
+        :else (wasm/null)))

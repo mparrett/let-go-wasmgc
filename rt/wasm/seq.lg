@@ -777,7 +777,7 @@
     (wasm/f64-to-i64 f)
     (wasm/trap "lower-wasm: a NaN, infinite or out-of-int64 Float converted to Int (Go leaves it platform-defined)")))
 
-(defn ^{:twin "core/repeat"} repeat                                             ; CoreRepeat (lang.go:6805)
+(defn repeat                                  ; CoreRepeat (lang.go:6805) for an Int or a Float; wasm.core/repeat is the twin
   ([x] (wasm/new Repeat -1 x))
   ([n x] (let [k (kind n)
                i (cond (= k 1) (unbox-int n)

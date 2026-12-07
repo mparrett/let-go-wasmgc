@@ -117,3 +117,20 @@
 ;; folded from pending/flatten-list-pred.lg (P2.11): `flatten`, `list?`
 (show "flatten" (flatten [1 [2 [3 [4]]]]))
 (show "list?" [(list? '(1)) (list? [1]) (list? (list)) (list? (cons 1 nil))])
+
+;; vm.ToInt beyond an Int and a Float (git-issue:eb95b5b): repeat's count and
+;; a comparator's answer take a BigInt inside int64, a Ratio and a BigDecimal
+;; truncated; a BigInt outside int64 and repeat's Boolean are refused
+(defn show-or-err [label f] (println label (try (pr-str (f)) (catch Exception e (str "raised: " (ex-message e))))))
+(show-or-err "repeat-bigint" #(repeat 2N :a))
+(show-or-err "repeat-bigint-zero" #(repeat 0N :a))
+(show-or-err "repeat-ratio" #(repeat 5/2 :a))
+(show-or-err "repeat-ratio-neg" #(repeat -7/2 :a))
+(show-or-err "repeat-bigdec" #(repeat 2.5M :a))
+(show-or-err "repeat-bigint-out" #(repeat 99999999999999999999N :a))
+(show-or-err "repeat-bool" #(repeat true :a))
+(show-or-err "sort-cmp-bigint" #(sort (fn [a b] (bigint (compare a b))) [3 1 2]))
+(show-or-err "sort-cmp-ratio" #(sort (fn [a b] (/ (compare a b) 2)) [3 1 2]))
+(show-or-err "sort-cmp-ratio-big" #(sort (fn [a b] (* (compare a b) 3/2)) [3 1 2]))
+(show-or-err "sort-cmp-bigdec" #(sort (fn [a b] (if (< a b) -1.5M 1.5M)) [3 1 2]))
+(show-or-err "sort-cmp-bigint-out" #(sort (fn [a b] (* (compare a b) 99999999999999999999N)) [3 1 2]))
