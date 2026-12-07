@@ -218,6 +218,21 @@
       (same (subs x (first args) (second args)) (s/subs (->w x) (->w (first args)) (->w (second args))))))
   (same-err (subs 1 0) (s/subs (->w 1) (->w 0))))
 
+;; subs-runs (git-issue:bed2473): every range as native subs cuts it, in
+;; increasing order (re-seq's), adjacent, empty, around multibyte runes, and
+;; a start before the previous end (the walk restarts)
+(deftest subs-runs-matches-subs
+  (doseq [[x runs] [["hello world" [0 5 6 11]]
+                    ["héllo wörld" [0 1 1 5 6 11]]
+                    ["a😀b😀c" [0 1 1 2 3 3 4 5]]
+                    ["a😀b😀c" [3 5 0 2]]
+                    ["日本語テキスト" [0 2 2 3 5 7]]
+                    ["" [0 0]]
+                    ["abc" []]]]
+    (is (= (mapv (fn [[a b]] (subs x a b)) (partition 2 runs))
+           (<-w (s/subs-runs (->w x) (->w runs))))
+        (str "subs-runs " (pr-str x) " " runs))))
+
 ;; let-go test/string_replace_fn_test.lg: the literal-match lines (regex
 ;; patterns are not in the value model)
 (deftest core-test-replace-literal
