@@ -87,3 +87,17 @@
 (show "parse-long" [(parse-long "42") (parse-long "-7") (parse-long "x")])
 (show "str-of-num" [(str 1) (str -0.0) (str 1.0) (str 1e100)])
 (show "int-to-str-roundtrip" (parse-long (str 9223372036854775807)))
+
+;; re-seq cuts every match out in one forward walk (wasm.str/subs-runs,
+;; git-issue:bed2473): matches around and inside multibyte runes, empty
+;; matches, a match at the end, groups, and a long string whose matches a
+;; subs per match made quadratic
+(show "re-seq-word" (re-seq #"\w+" "héllo wörld ñandú"))
+(show "re-seq-runes" (re-seq #"." "a€b😀c"))
+(show "re-seq-astral" (re-seq #"😀+" "x😀😀y😀z"))
+(show "re-seq-empty" (re-seq #"x*" "axxb"))
+(show "re-seq-end" (re-seq #"\d+$" "abc 123"))
+(show "re-seq-groups" (re-seq #"é(\w)" "éa éb éc"))
+(show "re-seq-none" (re-seq #"[aeiou]" "rhythm"))
+(let [toks (re-seq #"[()]|[^()]+" (apply str (repeat 4000 "(func $f€ (param i64)) ")))]
+  (show "re-seq-long" [(count toks) (first toks) (nth toks 1) (last toks) (count (apply str toks))]))
