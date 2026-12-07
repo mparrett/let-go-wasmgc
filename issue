@@ -1,0 +1,16 @@
+id: c16df93
+v: 2
+title: int, double, float and rationalize coerce a BigInt or Ratio on the GC target as natively
+status: open
+priority: medium
+created: 2026-12-07T15:00:41Z
+updated: 2026-12-07T15:00:41Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: Natively at da4e1b01, (int 7/2) is 3, (double 3N) is 3.0, (float 1/4) is 0.25 and (rationalize 0.5) is 1/2; on the GC target each raises. Found in review of PR #126 (piece 2b of #4d19ae0), out of its scope. (bigint 7/2) raises natively too ("cannot coerce let-go.lang.Ratio to bigint"), so the comment at rt/wasm/math.lg on bigint stays accurate.
+ 
+ Facts that close it:
+ 
+ - F1 a corpus program over int, long, double, float, rationalize, num and bigint applied to Int, Float, BigInt and Ratio operands: checks/oracle.sh MATCH.
+ - F2 each twin names its native counterpart (pkg/vm or pkg/rt file:line at the pin) in the PR body.
