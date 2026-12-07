@@ -3,17 +3,19 @@
 // (JSPI suspends only at imports), so on the main thread the tab would
 // freeze and the elapsed counter stop. compile.html sends one init message
 // ({module: a WebAssembly.Module, snapshot: lw-rt's D209 snapshot bytes,
-// asmUrl: host/wat-asm's module}) and then one {source} per compile; this
+// rtlib and rtlibNatives: the runtime library a native build saved,
+// git-issue:bed2473, asmUrl: host/wat-asm's module}) and then one {source} per compile; this
 // worker answers {type: 'out', fd, text} for every write the compiler makes
 // and one {type: 'exit', code, error, ms, asmMs, wat, bytes}, bytes being
-// the assembled module (null when the compile stopped). The two files the
-// compiler reads (D211's LW_RT_SNAPSHOT and LW_ASSEMBLE_IN) come from a Map;
+// the assembled module (null when the compile stopped). The files the
+// compiler reads (D211's LW_RT_SNAPSHOT and LW_ASSEMBLE_IN, and LW_RTLIB_IN
+// with the .natives beside it) come from a Map;
 // env.assemble is wat-asm: wasm-tools' own text parser compiled to wasm, so
 // the bytes are what `wasm-tools parse` gives for the same text.
 import { LgWasmHost } from './lg-wasm-host.js';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
-let module = null, snapshot = null, asm = null;
+let module = null, snapshot = null, rtlib = null, rtlibNatives = null, asm = null;
 
 // host/wat-asm's ABI: the text into alloc_bytes' buffer, parse answers 1
 // (the binary) or -1 (the error text), both read back through out_ptr/out_len
@@ -30,7 +32,7 @@ function assemble(text) {
 self.onmessage = async (e) => {
   const m = e.data;
   if (m.type === 'init') {
-    module = m.module; snapshot = m.snapshot;
+    module = m.module; snapshot = m.snapshot; rtlib = m.rtlib; rtlibNatives = m.rtlibNatives;
     try {
       const { instance } = await WebAssembly.instantiate(await (await fetch(m.asmUrl)).arrayBuffer(), {});
       asm = instance.exports;
@@ -39,11 +41,11 @@ self.onmessage = async (e) => {
     return;
   }
   if (m.type !== 'compile') return;
-  const files = new Map([['/rt-snapshot.edn', snapshot], ['/prog.lg', enc.encode(m.source)]]);
+  const files = new Map([['/rt-snapshot.edn', snapshot], ['/rtlib.edn', rtlib], ['/rtlib.natives', rtlibNatives], ['/prog.lg', enc.encode(m.source)]]);
   const t0 = performance.now();
   let wat = null, asmMs = null;
   const host = new LgWasmHost({
-    env: { LW_HOST_FS: '1', LW_HOST_ASM: '1', LW_RT_SNAPSHOT: '/rt-snapshot.edn', LW_ASSEMBLE_IN: '/prog.lg' },
+    env: { LW_HOST_FS: '1', LW_HOST_ASM: '1', LW_RT_SNAPSHOT: '/rt-snapshot.edn', LW_RTLIB_IN: '/rtlib.edn', LW_ASSEMBLE_IN: '/prog.lg' },
     argv: ['lg', 'compile.lg'],
     readFile: (p) => files.get(p),
     onOutput: (text, fd) => postMessage({ type: 'out', fd, text }),

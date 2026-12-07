@@ -5004,3 +5004,19 @@
                                ;; named before the target joined the key, so no prefix matches it
                                (re-matches #"rtlib-[0-9a-f]{8}\.edn" old)))]
           (os/sh "rm" "-f" (str rtlib-dir "/" old)))))))
+
+(defn load-rtlib-file!
+  "Start the current session from a runtime library a native build saved
+   (git-issue:bed2473), f the .edn with its .natives beside it. The caller
+   vouches for the key: the backend carried as a module cannot hash the lg
+   binary (rtlib-key), so the page serves the file the build named. False,
+   with nothing restored, when the program roots a native the library's
+   build asked about (D201); the caller then compiles as without a library."
+  [f]
+  (let [asked (set (read-string (slurp (str (subs f 0 (- (count f) 4)) ".natives"))))]
+    (if (seq (rtlib-variant asked))
+      false
+      (let [snap (read-string (slurp f))]
+        (rtlib-restore! snap)
+        (replay-gensyms! snap)
+        true))))

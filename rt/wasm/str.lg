@@ -795,6 +795,31 @@
                                                (raise-lit (wasm/bytes-of-string "string index out of range"))
                                                (mk-str (slice bs bo be)))))))))
 
+;; subs-runs: many substrings of one string by a single forward walk. subs
+;; maps each rune index to a byte offset from byte 0, so a caller cutting
+;; every match out of a long string (lw-ext's re-seq) walked it once per
+;; match: 15,585 matches in a 70 KB text took 18 s in the compiler module,
+;; 1000 times native's (git-issue:bed2473).
+
+(defn- advance [bs n i r target]                         ; byte offset of rune index target, walking on from rune r at byte i
+  (loop [i i r r] (if (if (< r target) (< i n) false) (recur (+ i (bit-and (sq/decode-at bs i n) 7)) (inc r)) i)))
+
+(defn subs-runs
+  "The substrings of s at the rune ranges in runs, a vector [start0 end0
+   start1 end1 ...], as a vector of Strings. Ranges in increasing order cost
+   one walk over s in all; a start before the previous end walks from the
+   start again. The ranges are the caller's (a regex's matches): in range."
+  [s runs]
+  (let [bs (str-bytes s) n (wasm/alen bs) cnt (pv/vcount runs)]
+    (loop [k 0 i 0 r 0 v (pv/empty-vec)]
+      (if (< k cnt)
+        (let [st (sq/unbox-int (pv/vnth runs k))
+              en (sq/unbox-int (pv/vnth runs (inc k)))
+              bo (if (< st r) (advance bs n 0 0 st) (advance bs n i r st))
+              be (advance bs n bo st en)]
+          (recur (+ k 2) be en (pv/vconj v (mk-str (slice bs bo be)))))
+        v))))
+
 ;; ---------------------------------------------------------------------------
 ;; split (lang.go:2925): strings.SplitN over a literal separator, as a List.
 ;; A regex separator is not in the value model.

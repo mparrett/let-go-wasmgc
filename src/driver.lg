@@ -1533,7 +1533,9 @@
    requires this namespace and hands the text to its host to assemble, since
    a module has no spit. opts: :target (:gc, :linear or :llvm), :profile
    (llvm's hardware profile, D236), :rt, :shake,
-   :rtlib (start from the cached runtime library), :test (compile deftests,
+   :rtlib (start from the cached runtime library), :rtlib-file (start from
+   the library saved in that file, for a compiler without the cache key,
+   git-issue:bed2473), :test (compile deftests,
    the shim installed) and :skip (deftest symbols left out under :test).
    The library search path is source-paths, which -main sets from its args.
    Like -main it evaluates the program's forms in their namespace and leaves
@@ -1541,7 +1543,9 @@
   [in opts]
   ;; plain bindings: a destructuring one takes a gensym when this file loads,
   ;; which renumbers IR values in every program compiled after it (D174)
-  (let [rtlib? (:rtlib opts)
+  (let [rtlib-file (:rtlib-file opts)
+        ;; set where the library loads: a library file can decline (D201)
+        rtlib? (atom (boolean (and (:rtlib opts) (not rtlib-file))))
         test? (:test opts)
         _ (reset! registry-reached false)
         skip (:skip opts)
@@ -1818,7 +1822,8 @@
                                                           (contains? own (some-> (:ns (meta %)) ns-name)))
                                                      (if @alter-fallback @rooted-vars @altered-vars))))]
          ;; the cached, fully lowered runtime (lower-wasm/load-rtlib!)
-         (when rtlib? (lw/load-rtlib!))
+         (cond rtlib-file (reset! rtlib? (lw/load-rtlib-file! rtlib-file))
+               @rtlib? (lw/load-rtlib!))
          (doseq [v @decls] (lw/add-decl! v))
          ;; bug-01: a param stays typed (i64) only while every call passes
          ;; an int and the defn is never used as a value; lowering reports
@@ -1853,7 +1858,7 @@
            (when (and (:rt opts) test? (= :llvm lw/*target*))
              (lw/rt-analyze! (lw-rt/rt-var 'core 'trap-raise)))
            ;; --no-shake: the whole runtime, for the size comparison
-           (when (and (:rt opts) (not rtlib?) (not (:shake opts)))
+           (when (and (:rt opts) (not @rtlib?) (not (:shake opts)))
              (doseq [d lw-rt/defns] (lw/rt-analyze! (:var d))))
            (lw/session-module ss fns))))))))
 
@@ -1920,6 +1925,10 @@
         skip-arg (second (drop-while #(not= "--skip" %) argv))
         skip (set (map symbol (when skip-arg (clojure.string/split skip-arg #","))))
         argv (if skip-arg (remove #{"--skip" skip-arg} argv) argv)
+        ;; --rtlib-file: the carried compiler's library path, natively, so a
+        ;; check can compare the two (git-issue:bed2473)
+        lib-arg (second (drop-while #(not= "--rtlib-file" %) argv))
+        argv (if lib-arg (remove #{"--rtlib-file" lib-arg} argv) argv)
         flags (set (filter #(clojure.string/starts-with? % "--") argv))
         ;; --read-clj: .cljc reader conditionals take their :clj branch, as
         ;; let-go's clojure-test-suite harness reads them (checks/jank-suite.sh)
@@ -1928,6 +1937,7 @@
         rt? (not (flags "--no-rt"))]
     (spit out (compile-text in {:target target :profile profile :rt rt? :shake (not (flags "--no-shake"))
                                 :rtlib (and rt? (not (flags "--no-rtlib")))
+                                :rtlib-file (when rt? lib-arg)
                                 :test (boolean (flags "--test")) :skip skip}))))
 
 ;; Only the driver run as lg's program file compiles: the namespace-renamed

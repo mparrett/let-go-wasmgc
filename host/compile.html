@@ -2,12 +2,14 @@
 <!-- The compiler, compiled (D206): compile.wasm is the backend itself,
      src/ carried as a program (corpus/host/compile.lg, built by
      host/build-compile-serve.sh as the P12.4 fixture is). The page hands it
-     your source and lw-rt's snapshot as the two files it reads, runs it in
+     your source, lw-rt's snapshot and the runtime library a native build
+     saved (rtlib.edn, git-issue:bed2473) as the files it reads, runs it in
      a worker (compile-worker.js), assembles the WAT it emits with wat-asm.wasm
      (wasm-tools' text parser compiled to wasm, host/wat-asm), then
      instantiates the result here and shows what it prints. Nothing leaves
      the browser. Serve with lg-wasm-host.js, compile-worker.js,
-     compile.wasm, rt-snapshot.edn, wat-asm.wasm and sizes.json beside it. -->
+     compile.wasm, rt-snapshot.edn, rtlib.edn, rtlib.natives, wat-asm.wasm and
+     sizes.json beside it. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -99,20 +101,21 @@ let worker = null, program = null;
 try {
   if (!hasJSPI) throw new Error(noJSPIMessage());
   const t0 = performance.now();
-  const [compiler, snapshot, sizes] = await Promise.all([
+  const bytesOf = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }).then((b) => new Uint8Array(b));
+  const [compiler, snapshot, rtlib, rtlibNatives, sizes] = await Promise.all([
     fetch('compile.wasm').then((r) => r.arrayBuffer()),
-    fetch('rt-snapshot.edn').then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+    bytesOf('rt-snapshot.edn'), bytesOf('rtlib.edn'), bytesOf('rtlib.natives'),
     fetch('sizes.json').then((r) => r.ok ? r.json() : null).catch(() => null),
   ]);
   const module = await WebAssembly.compile(compiler);
-  status.textContent = `compile.wasm · ${fmtKB(compiler.byteLength)} · snapshot ${fmtKB(snapshot.byteLength)} · compiled in ${fmtMs(performance.now() - t0)}`;
+  status.textContent = `compile.wasm · ${fmtKB(compiler.byteLength)} · snapshot ${fmtKB(snapshot.byteLength)} · runtime library ${fmtKB(rtlib.byteLength)} · compiled in ${fmtMs(performance.now() - t0)}`;
   if (sizes) {
     $('sizes').hidden = false;
-    $('sizes').textContent = `over the wire: compiler ${fmtKB(sizes.compiler_brotli)}, snapshot ${fmtKB(sizes.snapshot_brotli)}, assembler ${fmtKB(sizes.assembler_brotli)} (brotli, ${sizes.stage}; let-go ${sizes.letgo}; built ${sizes.date})`;
+    $('sizes').textContent = `over the wire: compiler ${fmtKB(sizes.compiler_brotli)}, snapshot ${fmtKB(sizes.snapshot_brotli)}, runtime library ${fmtKB(sizes.rtlib_brotli)}, assembler ${fmtKB(sizes.assembler_brotli)} (brotli, ${sizes.stage}; let-go ${sizes.letgo}; built ${sizes.date})`;
   }
   worker = new Worker('./compile-worker.js', { type: 'module' });
   const ready = new Promise((res, rej) => { worker.onmessage = (e) => (e.data.error ? rej(new Error(e.data.error)) : res()); worker.onerror = (e) => rej(new Error(e.message || 'worker error')); });
-  worker.postMessage({ type: 'init', module, snapshot, asmUrl: 'wat-asm.wasm' });
+  worker.postMessage({ type: 'init', module, snapshot, rtlib, rtlibNatives, asmUrl: 'wat-asm.wasm' });
   await ready;
   S.ready = true;
   runBtn.disabled = false;
