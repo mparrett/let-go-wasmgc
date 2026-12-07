@@ -1,0 +1,17 @@
+id: a5c845a
+v: 2
+title: The driver compiles a fn that returns the literal ##NaN
+status: open
+priority: medium
+created: 2026-12-07T23:23:59Z
+updated: 2026-12-07T23:23:59Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: The driver never finishes compiling a program in which a fn returns the literal ##NaN: (println (pr-str ((fn [] ##NaN)))) runs past 120 s and writes no WAT, at main (#129's merge) and before it. A top-level ##NaN, a fn returning ##Inf, and a fn returning a computed NaN ((fn [] (* 0.0 ##Inf))) all compile and MATCH. Found while writing the Float rows of #eb95b5b (PR #130), whose corpus uses a computed NaN instead.
+ 
+ Facts that close it:
+ 
+ - F1 the cause, with file:line: UNKNOWN. Hypothesis: a driver fixpoint (boxing, param typing or rt-fixpoint!) compares IR with =, and (= ##NaN ##NaN) is false, so a body holding the literal never looks settled.
+ - F2 (println (pr-str ((fn [] ##NaN)))) and ((fn [x] ##NaN) 1) compile and MATCH native under checks/oracle.sh (command and exit), as rows in corpus/wasm/floats.lg.
+ - F3 gate 2 exits 0 at the head.
