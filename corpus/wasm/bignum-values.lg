@@ -2,7 +2,7 @@
 ;; `/` of two Ints (an Int when exact, a Ratio, a BigInt for MinInt64/-1),
 ;; printing in every mode, `=`, hash as map keys and set members, compare and
 ;; sort, the predicates, bigint / numerator / denominator, and the reader.
-;; Arithmetic with a BigInt or Ratio operand is the next piece and is left out.
+;; Arithmetic with a BigInt or Ratio operand is corpus/wasm/bignum-arith.lg (D243).
 
 (defn show [label x] (println label (pr-str x)))
 (defn id [x] x)
@@ -15,7 +15,7 @@
 (show "read-err" (mapv rd ["1/0" "1/2/3" "1.5N" "0x10N" "1N/2" "1/00"]))
 
 ;; / of two Ints, typed and boxed
-(show "div" [(/ 1 2) (/ 6 3) (/ -6 4) (/ 6 -4) (/ 0 5) (/ 2) (/ 3) (/ -1) (/ 2147483648 4294967296)])   ; (/ 1 2 3) divides a Ratio: the next piece
+(show "div" [(/ 1 2) (/ 6 3) (/ -6 4) (/ 6 -4) (/ 0 5) (/ 2) (/ 3) (/ -1) (/ 2147483648 4294967296)])   ; (/ 1 2 3): bignum-arith.lg
 (show "div-boxed" [(/ (id 1) (id 2)) (/ (id 6) (id 3)) (/ (id -9223372036854775808) (id -1)) (/ (id 9223372036854775807) (id -1))])
 (show "div-min" [(/ -9223372036854775808 -1) (/ -9223372036854775808 1) (/ -9223372036854775808 2)])
 (show "div-zero" (try (/ 1 0) (catch Exception e (ex-message e))))

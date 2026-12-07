@@ -20,8 +20,8 @@
 ;; would carry their helpers for nothing).
 ;;
 ;; Arithmetic on a BigInt or Ratio operand (promotion as numbers.go has it)
-;; is not here: wasm.core and wasm.math raise the piece-2b named limit. A
-;; BigDecimal is literal-only: it prints, hashes, equals and compares, and
+;; is not here: it is let-go.lang.tower (D243), which wasm.core and wasm.math
+;; reach through tw-in / tw-out. A BigDecimal is literal-only: it prints, hashes, equals and compares, and
 ;; every arithmetic op on one raises its own named limit (D233).
 (ns wasm.numtower
   (:refer-clojure :exclude [compare bigint? ratio? numerator denominator decimal?])
@@ -47,7 +47,7 @@
 (defn bigint? [x] (wasm/is? BigInt x))
 (defn ratio? [x] (wasm/is? Ratio x))
 (defn decimal? [x] (wasm/is? BigDecimal x))
-(defn bigrat? "A BigInt or a Ratio: the two the promotion piece will take." [x] (if (wasm/is? BigInt x) true (wasm/is? Ratio x)))
+(defn bigrat? "A BigInt or a Ratio: the two let-go.lang.tower takes (D243)." [x] (if (wasm/is? BigInt x) true (wasm/is? Ratio x)))
 (defn tower? "A BigInt, a Ratio or a BigDecimal." [x] (if (bigrat? x) true (wasm/is? BigDecimal x)))
 (defn sign "-1, 0 or 1 of a BigInt." [x] (wasm/get BigInt 0 x))
 

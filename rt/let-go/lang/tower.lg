@@ -1,0 +1,127 @@
+;; let-go.lang.tower — the numeric tower's promotion table (git-issue:4d19ae0,
+;; piece 2b): what pkg/vm/numbers.go answers for an arithmetic op or a
+;; comparison with a BigInt or Ratio operand. Ground truth let-go da4e1b01;
+;; corpus/wasm/bignum-arith.lg is the table as native prints it.
+;;
+;; Plain lg over four kinds, told apart with int?, float?, bignum/bigint? and
+;; bignum/ratio?: each target supplies those and its own Int and Float boxes,
+;; so the file is the same on every target. A runtime calls in only when an
+;; operand is a BigInt or a Ratio and both are numbers (a BigDecimal operand
+;; is the caller's named limit, D233); Int-with-Int and Float paths stay the
+;; runtime's own fast paths.
+;;
+;; The rules, as numbers.go has them:
+;; - Int or BigInt pairs: + - * quot rem mod answer a BigInt, never demoted
+;;   ((- 1N 1N) is 0N, (quot 7N 2) is 3N); / answers the exact quotient,
+;;   simplified (an Int when it fits, else a BigInt, else a Ratio).
+;; - A Ratio operand: + - * / exact, then simplified ((+ 1/2 1/2) is 1); quot
+;;   a BigInt; rem and mod a Ratio, or a BigInt when integral.
+;; - A Float on one side: the op on float64, except that a BigInt with a
+;;   Float has no quot, rem or mod arm (nil here: the caller raises its
+;;   "cannot quot A and B"), and a BigInt over a Float zero is divide by zero
+;;   while a Ratio over one is an infinity.
+;; - Division texts: "divide by zero" everywhere but a Ratio dividend over an
+;;   exact zero, which is big.Rat's "division by zero".
+;; - Unary - and abs downgrade a BigInt to an Int when it fits; a Ratio stays.
+;; - Comparisons are exact among Int, BigInt and Ratio, float64 with a Float;
+;;   == has no BigInt-with-Float arm (false), though <= does.
+(ns let-go.lang.tower
+  (:refer-clojure :exclude [quot rem mod abs])
+  (:require [let-go.lang.bignum :as b]))
+
+(defn- raise [msg] (throw (ex-info msg {})))
+(defn- one [] (b/from-i64 1))
+(defn- big-of "An Int or a BigInt as a BigInt." [x] (if (b/bigint? x) x (b/from-i64 x)))
+(defn- rat-of "An Int, BigInt or Ratio as a Ratio (ToRat)." [x] (if (b/ratio? x) x (b/rat-make (big-of x) (one))))
+(defn- f64-of "Any of the four kinds as a float64." [x]
+  (cond (float? x) x
+        (int? x) (double x)
+        (b/bigint? x) (b/to-f64 x)
+        :else (b/rat->f64 x)))
+(defn- downgrade "MaybeDowngrade: a BigInt as an Int when it fits." [x] (if (b/fits-i64? x) (b/to-i64 x) x))
+(defn- exact-zero? [x] (if (b/bigint? x) (b/zero? x) (if (int? x) (= x 0) false)))
+(defn- rat-big "A Ratio result of quot/rem/mod: a BigInt when integral, never an Int." [r]
+  (if (b/rat-integer? r) (b/rat-num r) r))
+
+;; op: 0 + 1 - 2 * 3 / 4 quot 5 rem 6 mod
+(defn- float-arith [op x y]
+  (if (if (>= op 4) (if (b/bigint? x) true (b/bigint? y)) false)
+    nil
+    (let [fx (f64-of x) fy (f64-of y)]
+      (cond (= op 0) (+ fx fy)
+            (= op 1) (- fx fy)
+            (= op 2) (* fx fy)
+            (= op 3) (if (if (b/bigint? x) (= fy 0.0) false) (raise "divide by zero") (/ fx fy))
+            (= op 4) (clojure.core/quot fx fy)
+            (= op 5) (clojure.core/rem fx fy)
+            :else (clojure.core/mod fx fy)))))
+
+(defn- big-arith [op x y]                                 ; Int or BigInt pairs
+  (let [bx (big-of x) by (big-of y)]
+    (cond (= op 0) (b/add bx by)
+          (= op 1) (b/sub bx by)
+          (= op 2) (b/mul bx by)
+          (= op 3) (b/simplify (b/rat-make bx by))
+          (= op 4) (b/quot bx by)
+          (= op 5) (b/rem bx by)
+          :else (b/mod bx by))))
+
+(defn- rat-trunc "The truncated quotient of two Ratios as a BigInt; y nonzero." [x y]
+  (b/quot (b/mul (b/rat-num x) (b/rat-den y)) (b/mul (b/rat-den x) (b/rat-num y))))
+(defn- rat-rem "x - trunc(x/y)*y." [x y]
+  (b/rat-sub x (b/rat-mul (rat-of (rat-trunc x y)) y)))
+
+(defn- rat-arith [op x y]                                 ; a Ratio on at least one side
+  (if (if (exact-zero? y) (>= op 3) false)
+    (raise (if (if (= op 3) (b/ratio? x) false) "division by zero" "divide by zero"))
+    (let [rx (rat-of x) ry (rat-of y)]
+      (cond (= op 0) (b/simplify (b/rat-add rx ry))
+            (= op 1) (b/simplify (b/rat-sub rx ry))
+            (= op 2) (b/simplify (b/rat-mul rx ry))
+            (= op 3) (b/simplify (b/rat-div rx ry))
+            (= op 4) (rat-trunc rx ry)
+            (= op 5) (rat-big (rat-rem rx ry))
+            :else (let [r (rat-rem rx ry)
+                        sr (b/signum (b/rat-num r))]
+                    (rat-big (if (if (not= 0 sr) (not= sr (b/signum (b/rat-num ry))) false) (b/rat-add r ry) r)))))))
+
+(defn arith
+  "x op y (op 0 + 1 - 2 * 3 / 4 quot 5 rem 6 mod) for two numbers with a
+   BigInt or Ratio among them: the result, or nil where numbers.go has no arm."
+  [op x y]
+  (cond (if (float? x) true (float? y)) (float-arith op x y)
+        (if (b/ratio? x) true (b/ratio? y)) (rat-arith op x y)
+        :else (big-arith op x y)))
+
+(defn cmp
+  "x op y (op 0 < 1 <= 2 > 3 >=) for two numbers with a BigInt or Ratio among them."
+  [op x y]
+  (if (if (float? x) true (float? y))
+    (let [fx (f64-of x) fy (f64-of y)]
+      (cond (= op 0) (< fx fy) (= op 1) (<= fx fy) (= op 2) (> fx fy) :else (>= fx fy)))
+    (let [c (if (if (b/ratio? x) true (b/ratio? y)) (b/rat-compare (rat-of x) (rat-of y)) (b/compare (big-of x) (big-of y)))]
+      (cond (= op 0) (< c 0) (= op 1) (<= c 0) (= op 2) (> c 0) :else (>= c 0)))))
+
+(defn equiv
+  "== for two numbers with a BigInt or Ratio among them: by value, except
+   that a BigInt and a Float are never == (numbers.go has no arm)."
+  [x y]
+  (cond (if (float? x) true (float? y))
+        (if (if (b/bigint? x) true (b/bigint? y)) false (= (f64-of x) (f64-of y)))
+        (if (b/ratio? x) true (b/ratio? y))
+        (if (if (b/ratio? x) (b/ratio? y) false) (= 0 (b/rat-compare x y)) false)
+        :else (= 0 (b/compare (big-of x) (big-of y)))))
+
+(defn neg "Unary - of a BigInt (downgraded) or a Ratio." [x]
+  (if (b/bigint? x) (downgrade (b/negate x)) (b/rat-make (b/negate (b/rat-num x)) (b/rat-den x))))
+
+(defn abs "abs of a BigInt (downgraded) or a Ratio." [x]
+  (if (b/bigint? x) (downgrade (b/abs x)) (if (b/neg? (b/rat-num x)) (neg x) x)))
+
+;; The boundary a runtime crosses with a mixed result: the result's kind, and
+;; the value read as each primitive (identities, typed so a target that
+;; boxes can unbox at the call).
+(defn kind-of "0 nil, 1 an Int, 22 a Float, 18 a BigInt or Ratio." [x]
+  (cond (nil? x) 0 (int? x) 1 (float? x) 22 :else 18))
+(defn as-int "An Int result, as an int." [x] (+ 0 x))
+(defn as-float "A Float result, as a double (times 1.0, which keeps -0.0)." [x] (* 1.0 x))

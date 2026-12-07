@@ -85,11 +85,9 @@ LG_ARGS="-source-paths ../legmacs" checks/native-run.sh ../legmacs/main.lg
 
 ## What doesn't work yet
 
-Named limits, as of 2026-10-25: arithmetic with a BigInt or Ratio operand is
-a named error (D230 made the values themselves, `/` of two Ints, the reader's
-`1N` and `1/2`, printing, `=`, `hash` and `compare` native-faithful through
-`rt/let-go/lang/bignum.lg`; promotion is the next piece of
-git-issue:4d19ae0); `go` blocks and channels are not
+Named limits, as of 2026-12-07: arithmetic on a BigDecimal is a named error
+(BigInt and Ratio are values with native arithmetic, D230 and D243, through
+`rt/let-go/lang`); `go` blocks and channels are not
 supported, and `future` runs its body at the call (D162); the evaluator has
 no interop, `deftype`, `defprotocol` or `defmulti` (D160). A library
 namespace (one under `-source-paths`, since 2026-10-07) and a program's own
