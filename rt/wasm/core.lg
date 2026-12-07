@@ -1039,17 +1039,17 @@
 (defn- to-int [x]
   (let [k (sq/kind x)]
     (cond (= k 1) (sq/unbox-int x)
-          (= k 22) (wasm/f64-to-i64 (s/unbox-float x))
+          (= k 22) (nt/int-of-f64 (s/unbox-float x))
           :else (sq/unbox-int (nt/to-int x)))))
 
 ;; repeat (CoreRepeat): a Boolean is refused before vm.ToInt; wasm.seq/repeat
-;; takes an Int or a Float and raises native's text for anything else.
+;; takes the count as an Int and raises native's text for anything refused.
 (defn ^{:twin "core/repeat"} repeat
   ([x] (sq/repeat x))
   ([n x] (let [k (sq/kind n)]
-           (if (if (= k 1) true (if (= k 22) true (= k 15)))
-             (sq/repeat n x)
-             (let [t (nt/to-int n)] (sq/repeat (if (wasm/null? t) n t) x))))))
+           (cond (if (= k 1) true (= k 15)) (sq/repeat n x)
+                 (= k 22) (sq/repeat (sq/box-int (nt/int-of-f64 (s/unbox-float n))) x)
+                 :else (let [t (nt/to-int n)] (sq/repeat (if (wasm/null? t) n t) x))))))
 
 (defn- subvec* [v start end has-end]
   (cond (if (to-int? start) false true) (raise (wasm/bytes-of-string "subvec expected Int start"))
@@ -1468,7 +1468,7 @@
                        (let [r2 (invoke-args f 2 b a nil nil)]
                          (if (if (= 15 (sq/kind r2)) (sq/truthy? r2) false) 1 0)))
           (= k 1) (let [n (sq/unbox-int r)] (cond (< n 0) -1 (> n 0) 1 :else 0))
-          (= k 22) (let [n (wasm/f64-to-i64 (s/unbox-float r))] (cond (< n 0) -1 (> n 0) 1 :else 0))
+          (= k 22) (let [n (nt/int-of-f64 (s/unbox-float r))] (cond (< n 0) -1 (> n 0) 1 :else 0))
           :else (let [t (nt/to-int r)]                      ; vm.ToInt's other arms
                   (if (wasm/null? t)
                     (raise-not-supported (lit (wasm/bytes-of-string "comparator returned non-numeric value ")) r)

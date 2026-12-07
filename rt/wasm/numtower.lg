@@ -249,11 +249,11 @@
         :else (cmp (b/rat-compare (as-rat a) (as-rat b)))))
 
 ;; ---------------------------------------------------------------------------
-;; vm.ToInt (numbers.go:1172) for the kinds the runtime's own Int and Float
-;; paths leave out (git-issue:eb95b5b). Its callers keep those paths and their
-;; refusals (repeat refuses a Boolean before ToInt) and ask here for the rest.
+;; vm.ToInt (numbers.go:1172, git-issue:eb95b5b): int-of-f64 is its Float arm,
+;; to-int the arms past an Int and a Float. Its callers keep their own
+;; refusals (repeat refuses a Boolean before ToInt).
 
-(defn- int-of-f64 "intFromFloat64: NaN is 0, past int64 saturates." [f]
+(defn int-of-f64 "intFromFloat64: NaN is 0, past int64 saturates." [f]
   (if (= f f)
     (cond (>= f 9.223372036854775807e18) 9223372036854775807
           (< f -9.223372036854775808e18) -9223372036854775808

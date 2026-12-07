@@ -134,3 +134,12 @@
 (show-or-err "sort-cmp-ratio-big" #(sort (fn [a b] (* (compare a b) 3/2)) [3 1 2]))
 (show-or-err "sort-cmp-bigdec" #(sort (fn [a b] (if (< a b) -1.5M 1.5M)) [3 1 2]))
 (show-or-err "sort-cmp-bigint-out" #(sort (fn [a b] (* (compare a b) 99999999999999999999N)) [3 1 2]))
+
+;; a Float count saturates as intFromFloat64 does: NaN is 0, an infinity the int64 bound
+(show-or-err "repeat-nan" #(repeat ##NaN :a))
+(show-or-err "repeat-inf" #(take 2 (repeat ##Inf :a)))
+(show-or-err "repeat-neg-inf" #(repeat ##-Inf :a))
+(show-or-err "repeat-1e30" #(take 2 (repeat 1e30 :a)))
+(show-or-err "sort-cmp-nan" #(sort (fn [a b] (* 0.0 ##Inf)) [3 1 2]))
+(show-or-err "sort-cmp-inf" #(sort (fn [a b] (* (compare a b) ##Inf)) [3 1 2]))
+(show-or-err "sort-cmp-1e30" #(sort (fn [a b] (* (compare a b) 1e30)) [3 1 2]))
