@@ -44,7 +44,7 @@
 ;; even, as big.Int.Float64 and big.Rat.Float64 do, subnormals included;
 ;; too large is +-Inf.
 (ns let-go.lang.bignum
-  (:refer-clojure :exclude [quot rem mod abs compare zero? neg?]))
+  (:refer-clojure :exclude [quot rem mod abs compare zero? neg? bigint? ratio?]))
 
 (deftype BigInt [sign mag])
 (deftype Ratio [num den])
@@ -75,6 +75,8 @@
 (defn- fin "Working magnitude a as a BigInt of sign s: trimmed, and zero when every limb is." [a s]
   (let [m (trim-mag a)] (if (= 0 (len m)) big-zero (BigInt. s m))))
 
+(defn bigint? "A BigInt (any value)." [x] (instance? BigInt x))
+(defn ratio? "A Ratio (any value)." [x] (instance? Ratio x))
 (defn signum "-1, 0 or 1." [a] (sg a))
 (defn zero? [a] (= 0 (sg a)))
 (defn neg? [a] (< (sg a) 0))

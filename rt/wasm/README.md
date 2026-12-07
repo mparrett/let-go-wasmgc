@@ -193,10 +193,11 @@ checks everything else live.
   throws natively.
 - BigInt and Ratio are values (D230): `/` of two Ints, the reader's `1N`
   and `1/2`, printing, `=`, `hash`, `compare` and the predicates follow
-  native. Arithmetic with a BigInt or Ratio operand (`+ - * / inc dec` and
-  the comparisons; promotion, numbers.go) is a named limit until the next
-  piece (git-issue:4d19ae0); `bigint` of a Float truncates toward zero and
-  does not reach past int64.
+  native, and so does arithmetic with a BigInt or Ratio operand (D243: `+ -
+  * / quot rem mod inc dec abs`, the comparisons and `==`, through
+  `let-go.lang.tower`). `bigint` of a Float truncates toward zero and does
+  not reach past int64; `repeat`, `subvec` and the other vm.ToInt sites take
+  an Int or a Float, not a BigInt.
 - BigDecimal is a literal-only value (D233): `1.5M`, `1E+10M` and `1p3M` read
   as native does, print (`1.0M` and `1M` are one value), hash as the Float of
   their value, are `=` to a BigDecimal alone and `==`, `<`, `compare` and

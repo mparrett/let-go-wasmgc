@@ -8,7 +8,7 @@
 ;;   lg -source-paths rt corpus/review2/fuzz.lg <seed-from> <seed-to> [maxlen]
 ;;   lg -source-paths rt corpus/review2/fuzz.lg --replay '<edn program>'
 (require '[wasm.intrinsics :as wasm] '[wasm.pvec :as pv] '[wasm.seq :as sq] '[wasm.str :as s]
-         '[wasm.phm :as m] '[wasm.phs :as hs] '[wasm.core :as c] '[wasm.reader :as rd] '[string])
+         '[wasm.phm :as m] '[wasm.phs :as hs] '[wasm.core :as c] '[wasm.math :as wm] '[wasm.reader :as rd] '[string])
 
 (c/install!)
 
@@ -287,8 +287,8 @@
    :add       [[:v :v] + c/add]
    :sub       [[:v :v] - c/sub]
    :mul       [[:v :v] * c/mul]
-   :quot      [[:v :v] quot c/quot*]
-   :mod       [[:v :v] mod c/mod]
+   :quot      [[:v :v] quot wm/quot*]
+   :mod       [[:v :v] mod wm/mod]
    :max       [[:v :v] max c/max]
    :min       [[:v :v] min c/min]
    :lt        [[:v :v] < c/lt]

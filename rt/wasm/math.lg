@@ -18,12 +18,12 @@
 ;;
 ;; `/` of two Ints whose quotient is not an integer answers a Ratio, and
 ;; (/ MinInt64 -1) a BigInt, through wasm.numtower (D230); arithmetic on
-;; those values is the promotion piece, a named limit raised catchably.
+;; those values is let-go.lang.tower's (D243).
 ;; `float` returns a Float holding float64(float32(x)): native's Float32 has
 ;; the same type name, printed form, hash and =, but (compare (float 1) 1.0)
 ;; throws natively and is 0 here.
 (ns wasm.math
-  (:refer-clojure :exclude [float float? int? rem rand-int abs rand bigint bigdec round-bigdec numerator denominator])
+  (:refer-clojure :exclude [float float? int? rem quot mod rand-int abs rand bigint bigdec round-bigdec numerator denominator])
   (:require [wasm.intrinsics :as wasm] [wasm.intrinsics :as arch]
             [wasm.seq :as sq]
             [wasm.str :as s]
@@ -358,14 +358,52 @@
                   (cond (if (= y 0.0) true (if (inf? x) true (if (nan? x) true (nan? y)))) (c/raise (wasm/bytes-of-string "divide by zero"))
                         (inf? y) (s/box-float (nan))
                         :else (s/box-float (fmod x y)))))
+          (c/tower-pair? a ka b kb) (c/tw-arith 5 (lit (wasm/bytes-of-string "cannot rem ")) a b)
           :else (c/raise-num (lit (wasm/bytes-of-string "cannot rem ")) a b))))
+
+;; quot/mod (NumQuot, NumMod; moved from wasm.core for trunc and fmod). Ints
+;; truncate as Go's / (MinInt64 quot -1 wraps, D16); a Float on either side is
+;; numQuotFloat / numModFloat; a BigInt or Ratio operand is let-go.lang.tower's.
+(defn- quot-float [x y]                                    ; numQuotFloat
+  (cond (if (= y 0.0) true (if (inf? x) true (if (nan? x) true (nan? y)))) (c/raise (wasm/bytes-of-string "divide by zero"))
+        (inf? y) 0.0
+        :else (trunc (/ x y))))
+(defn- rem-float [x y]                                     ; numRemFloat
+  (cond (if (= y 0.0) true (if (inf? x) true (if (nan? x) true (nan? y)))) (c/raise (wasm/bytes-of-string "divide by zero"))
+        (inf? y) (nan)
+        :else (fmod x y)))
+
+(defn ^{:twin "core/quot"} quot* [a b]
+  (let [ka (sq/kind a) kb (sq/kind b)]
+    (cond (if (= ka 1) (= kb 1) false)
+          (let [x (sq/unbox-int a) y (sq/unbox-int b)]
+            (cond (= y 0) (c/raise (wasm/bytes-of-string "divide by zero"))
+                  (= y -1) (sq/box-int (wasm/i64-sub 0 x))
+                  :else (sq/box-int (quot x y))))
+          (if (num-k? ka) (num-k? kb) false) (s/box-float (quot-float (f64-of a) (f64-of b)))
+          (c/tower-pair? a ka b kb) (c/tw-arith 4 (lit (wasm/bytes-of-string "cannot quot ")) a b)
+          :else (c/raise-num (lit (wasm/bytes-of-string "cannot quot ")) a b))))
+
+(defn ^{:twin "core/mod"} mod [a b]
+  (let [ka (sq/kind a) kb (sq/kind b)]
+    (cond (if (= ka 1) (= kb 1) false)
+          (let [x (sq/unbox-int a) y (sq/unbox-int b)]
+            (if (= y 0)
+              (c/raise (wasm/bytes-of-string "divide by zero"))
+              (let [r (if (= y -1) 0 (wasm/i64-sub x (wasm/i64-mul y (quot x y))))]
+                (sq/box-int (if (if (= r 0) false (if (> r 0) (< y 0) (> y 0))) (wasm/i64-add r y) r)))))
+          (if (num-k? ka) (num-k? kb) false)
+          (let [y (f64-of b) r (rem-float (f64-of a) y)]
+            (s/box-float (if (nan? r) r (if (if (= r 0.0) false (if (> r 0.0) (< y 0.0) (> y 0.0))) (+ r y) r))))
+          (c/tower-pair? a ka b kb) (c/tw-arith 6 (lit (wasm/bytes-of-string "cannot mod ")) a b)
+          :else (c/raise-num (lit (wasm/bytes-of-string "cannot mod ")) a b))))
 
 (defn ^{:twin "core/rem"} rem ([] (raise-arity 0)) ([a] (raise-arity 1)) ([a b] (rem2 a b)) ([a b x] (raise-arity 3)))
 
 ;; / (CoreDiv, NumDiv): Int/Int is an Int when exact, else a Ratio, and
 ;; MinInt64/-1 a BigInt (wasm.numtower, D230); a Float on either side divides
 ;; in IEEE (Int/Int zero throws, a Float zero does not). A BigInt or Ratio
-;; operand is the promotion piece (raise-num's named limit).
+;; operand is let-go.lang.tower's (piece 2b).
 (defn- div2 [a b]
   (let [ka (sq/kind a) kb (sq/kind b)]
     (cond (if (= ka 1) (= kb 1) false)
@@ -375,6 +413,7 @@
                   (= 0 (wasm/i64-sub x (wasm/i64-mul y (quot x y)))) (sq/box-int (quot x y))
                   :else (nt/div-ints x y)))
           (if (num-k? ka) (num-k? kb) false) (s/box-float (/ (f64-of a) (f64-of b)))
+          (c/tower-pair? a ka b kb) (c/tw-arith 3 (lit (wasm/bytes-of-string "cannot divide ")) a b)
           :else (c/raise-num (lit (wasm/bytes-of-string "cannot divide ")) a b))))
 
 (defn ^{:twin "core//"} div
@@ -556,6 +595,7 @@
          (cond (= k 1) (let [n (sq/unbox-int x)] (if (< n 0) (sq/box-int (wasm/i64-sub 0 n)) x))
                (= k 22) (let [f (s/unbox-float x)] (if (< f 0.0) (s/box-float (* -1.0 f)) x))
                (nt/decimal? x) (c/raise-bigdec)
+               (nt/bigrat? x) (c/tw-abs x)
                :else (raise-str (s/str (lit (wasm/bytes-of-string "cannot abs ")) (tn x))))))
   ([x y] (raise-arity 2))
   ([x y & more] (raise-arity (+ 2 (sq/unbox-int (sq/count more))))))

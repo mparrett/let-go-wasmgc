@@ -24,7 +24,7 @@
 ;; "lower-wasm: " message.
 (ns wasm.core
   (:refer-clojure :exclude [assoc dissoc get contains? conj nth peek pop transient persistent! conj! assoc! dissoc!
-                            key val subvec max min mod number? map? set? seq? sorted? vector?
+                            key val subvec max min number? map? set? seq? sorted? vector?
                             list? fn? nil? string? keyword? symbol? coll? sequential? atom deref reset! swap!
                             compare-and-set! volatile! vreset! vswap! with-meta meta gensym apply*
                             promise deliver delay* force delay? realized?
@@ -38,7 +38,8 @@
             [wasm.phs :as hs]
             [wasm.arrays :as arr]
             [wasm.sorted :as so]
-            [wasm.numtower :as nt]))
+            [wasm.numtower :as nt]
+            [let-go.lang.tower :as tw]))
 
 ;; ---------------------------------------------------------------------------
 ;; Values this namespace adds. They are foreign to seq.lg (kind 18) and reach
@@ -192,17 +193,35 @@
 
 (defn- raise-two [prefix a b]                            ; "<prefix> <type a> and <type b>"
   (raise-str (s/str (s/str prefix (tn a)) (lit (wasm/bytes-of-string " and ")) (tn b))))
-;; An arithmetic op's "cannot <op> A and B": with a BigInt or Ratio operand it is
-;; the numeric tower's next piece (promotion, numbers.go), a named limit here;
-;; a BigDecimal is literal-only (D233), its own named limit.
-(defn- tower-k? [k] (if (= k 42) true (= k 43)))
+;; An arithmetic op's "cannot <op> A and B". A BigDecimal is literal-only
+;; (D233): between two numbers it is a named limit. Two numbers with a BigInt
+;; or Ratio among them never get here: they go to let-go.lang.tower (tw-arith).
 (defn raise-bigdec [] (raise (wasm/bytes-of-string "lower-wasm: arithmetic on a BigDecimal (numeric tower, named limit)")))
 (declare number?)
 (defn raise-num [prefix a b]
-  (cond (if (if (= 44 (ckind a)) true (= 44 (ckind b))) (if (sq/truthy? (number? a)) (sq/truthy? (number? b)) false) false) (raise-bigdec)
-        (if (tower-k? (ckind a)) true (tower-k? (ckind b)))
-        (raise (wasm/bytes-of-string "lower-wasm: arithmetic on a BigInt or Ratio operand (numeric tower, piece 2b)"))
-        :else (raise-two prefix a b)))
+  (if (if (if (= 44 (ckind a)) true (= 44 (ckind b))) (if (sq/truthy? (number? a)) (sq/truthy? (number? b)) false) false)
+    (raise-bigdec)
+    (raise-two prefix a b)))
+
+;; The promotion table (git-issue:4d19ae0, piece 2b) is let-go.lang.tower, plain
+;; lg shared by every target. tower-pair? picks the operands it takes: two
+;; numbers, a BigInt or Ratio among them, no BigDecimal.
+(defn- bigrat-k? [x k] (if (= k 18) (nt/bigrat? x) false))
+(defn- tnum-k? [x k] (if (if (= k 1) true (= k 22)) true (bigrat-k? x k)))
+(defn tower-pair? [a ka b kb]
+  (if (if (bigrat-k? a ka) true (bigrat-k? b kb)) (if (tnum-k? a ka) (tnum-k? b kb) false) false))
+;; The boundary (D230's: ints, booleans, floats and instances cross): an Int or
+;; Float operand goes in unboxed, and a result comes back through its kind.
+;; In the module the backend boxes the unboxed operand again for the
+;; library's param; under native lg the library sees plain numbers.
+(defn tw-in [x]
+  (let [k (sq/kind x)] (cond (= k 1) (sq/unbox-int x) (= k 22) (s/unbox-float x) :else x)))
+(defn tw-out [r]
+  (let [k (tw/kind-of r)]
+    (cond (= k 1) (sq/box-int (tw/as-int r)) (= k 22) (s/box-float (tw/as-float r)) (= k 0) (wasm/null) :else r)))
+(defn tw-abs "abs of a BigInt or Ratio (wasm.math's abs*)." [x] (tw-out (tw/abs x)))
+(defn tw-arith "tower's x op y; where numbers.go has no arm, its \"cannot <op> A and B\"." [op prefix a b]
+  (let [r (tw-out (tw/arith op (tw-in a) (tw-in b)))] (if (wasm/null? r) (raise-two prefix a b) r)))
 
 (defn- raise-arity [n]                                    ; "wrong number of arguments N"
   (raise-str (s/str (lit (wasm/bytes-of-string "wrong number of arguments ")) (sq/box-int n))))
@@ -344,9 +363,8 @@
   (invoke-args f (pv/vcount v) (vec-arg v 0) (vec-arg v 1) (vec-arg v 2) (vec-arg v 3)))
 
 ;; ---------------------------------------------------------------------------
-;; Numbers (pkg/vm/numbers.go). Int and Float operands; a BigInt or Ratio
-;; operand (wasm.numtower, D230) is the promotion piece still to come, raised
-;; by raise-num. Ints are checked exactly as checkedAddInt & co. compute it, on
+;; Numbers (pkg/vm/numbers.go). Int and Float operands here; a BigInt or
+;; Ratio operand (wasm.numtower, D230) goes to let-go.lang.tower (D243). Ints are checked exactly as checkedAddInt & co. compute it, on
 ;; wrapping wasm arithmetic, so neither the reference nor the backend ever
 ;; hits the IR op's own overflow trap.
 
@@ -362,6 +380,7 @@
           (let [x (sq/unbox-int a) y (sq/unbox-int b) r (wasm/i64-add x y)]
             (if (< (bit-and (bit-xor x r) (bit-xor y r)) 0) (overflow) (sq/box-int r)))
           (if (num-k? ka) (num-k? kb) false) (s/box-float (+ (f64-of a ka) (f64-of b kb)))
+          (tower-pair? a ka b kb) (tw-arith 0 (lit (wasm/bytes-of-string "cannot add ")) a b)
           :else (raise-num (lit (wasm/bytes-of-string "cannot add ")) a b))))
 
 (defn- sub2 [a b]                                         ; NumSub
@@ -370,6 +389,7 @@
           (let [x (sq/unbox-int a) y (sq/unbox-int b) r (wasm/i64-sub x y)]
             (if (< (bit-and (bit-xor x y) (bit-xor x r)) 0) (overflow) (sq/box-int r)))
           (if (num-k? ka) (num-k? kb) false) (s/box-float (- (f64-of a ka) (f64-of b kb)))
+          (tower-pair? a ka b kb) (tw-arith 1 (lit (wasm/bytes-of-string "cannot subtract ")) a b)
           :else (raise-num (lit (wasm/bytes-of-string "cannot subtract ")) a b))))
 
 (defn- mul-ok? [a b]                                      ; checkedMulInt's guards
@@ -389,12 +409,14 @@
           (let [x (sq/unbox-int a) y (sq/unbox-int b)]
             (if (mul-ok? x y) (sq/box-int (wasm/i64-mul x y)) (overflow)))
           (if (num-k? ka) (num-k? kb) false) (s/box-float (* (f64-of a ka) (f64-of b kb)))
+          (tower-pair? a ka b kb) (tw-arith 2 (lit (wasm/bytes-of-string "cannot multiply ")) a b)
           :else (raise-num (lit (wasm/bytes-of-string "cannot multiply ")) a b))))
 
 (defn- neg1 [a]                                           ; NumNeg: wraps, (- MinInt64) = MinInt64 (D16)
   (let [k (sq/kind a)]
     (cond (= k 1) (sq/box-int (wasm/i64-sub 0 (sq/unbox-int a)))
           (= k 22) (s/box-float (wasm/f64-neg (s/unbox-float a))) ; Go's -x: the NaN sign flips too
+          (bigrat-k? a k) (tw-out (tw/neg a))
           :else (raise-not-supported (lit (wasm/bytes-of-string "cannot negate ")) a))))
 
 (defn- fold [op acc xs]                                   ; op over the rest of an argument seq
@@ -434,7 +456,7 @@
 
 ;; Comparison: NumLt & co. on Int/Float; op 0 <, 1 <=, 2 >, 3 >=. A BigDecimal
 ;; against any number goes through numCmpFallback (wasm.numtower/compare,
-;; D233); a BigInt or Ratio operand is the promotion piece's named limit.
+;; D233); a BigInt or Ratio operand is let-go.lang.tower's (D243).
 (defn- num-k44? [x k] (if (= k 18) (= 44 (ckind x)) false))
 (declare numeric?)
 (defn- cmp2 [op a b]
@@ -448,6 +470,7 @@
           (if (if (num-k44? a ka) (numeric? b kb) false) true (if (num-k44? b kb) (numeric? a ka) false))
           (let [c (nt/compare a b)]
             (cond (= op 0) (< c 0) (= op 1) (<= c 0) (= op 2) (> c 0) :else (>= c 0)))
+          (tower-pair? a ka b kb) (tw/cmp op (tw-in a) (tw-in b))
           :else (raise-num (lit (wasm/bytes-of-string "cannot compare ")) a b))))
 
 (defn- chain [op xs]                                      ; lt/gt/... over a seq: stop at the first false
@@ -483,6 +506,7 @@
           (if (num-k? ka) (num-k? kb) false) (let [x (f64-of a ka) y (f64-of b kb)] (if (< x y) false (if (> x y) false (>= x y))))
           ;; a BigDecimal against any number: numCmpFallback (D233)
           (if (if (num-k44? a ka) (numeric? b kb) false) true (if (num-k44? b kb) (numeric? a ka) false)) (= 0 (nt/compare a b))
+          (tower-pair? a ka b kb) (tw/equiv (tw-in a) (tw-in b))
           :else false)))
 
 (defn ^{:twin "core/=="} num-eq
@@ -516,37 +540,6 @@
       (raise-arity 0)
       (loop [mm (sq/first s) s (sq/next s)]
         (if (wasm/null? s) mm (recur (pick lt? mm (sq/first s)) (sq/next s)))))))
-
-;; quot/mod on Ints (NumQuot, NumMod). A Float operand needs f64 division
-;; and truncation, which the intrinsic set lacks: a named limit, after the
-;; divide-by-zero check native makes first.
-(defn- float-zero? [x] (if (= 22 (sq/kind x)) (let [f (s/unbox-float x)] (if (< f 0.0) false (if (> f 0.0) false (>= f 0.0)))) false))
-
-(defn- div-args [nm a b]                                  ; checks shared by quot and mod
-  (let [ka (sq/kind a) kb (sq/kind b)]
-    (cond (if (num-k? ka) (num-k? kb) false) nil
-          :else (raise-num (s/str (lit (wasm/bytes-of-string "cannot ")) nm (lit (wasm/bytes-of-string " "))) a b))))
-
-(defn ^{:twin "core/quot"} quot* [a b]
-  (div-args (lit (wasm/bytes-of-string "quot")) a b)
-  (let [ka (sq/kind a) kb (sq/kind b)]
-    (cond (if (= kb 1) (= 0 (sq/unbox-int b)) false) (raise (wasm/bytes-of-string "divide by zero"))
-          (float-zero? b) (raise (wasm/bytes-of-string "divide by zero"))
-          (if (= ka 1) (= kb 1) false)
-          (let [x (sq/unbox-int a) y (sq/unbox-int b)]
-            (sq/box-int (if (= y -1) (wasm/i64-sub 0 x) (quot x y))))
-          :else (wasm/trap "lower-wasm: quot on a Float operand needs f64 div/trunc intrinsics (P2.2)"))))
-
-(defn ^{:twin "core/mod"} mod [a b]
-  (div-args (lit (wasm/bytes-of-string "mod")) a b)
-  (let [ka (sq/kind a) kb (sq/kind b)]
-    (cond (if (= kb 1) (= 0 (sq/unbox-int b)) false) (raise (wasm/bytes-of-string "divide by zero"))
-          (float-zero? b) (raise (wasm/bytes-of-string "divide by zero"))
-          (if (= ka 1) (= kb 1) false)
-          (let [x (sq/unbox-int a) y (sq/unbox-int b)
-                r (if (= y -1) 0 (wasm/i64-sub x (wasm/i64-mul y (quot x y))))]
-            (sq/box-int (if (if (= r 0) false (if (> r 0) (< y 0) (> y 0))) (wasm/i64-add r y) r)))
-          :else (wasm/trap "lower-wasm: mod on a Float operand needs f64 div/trunc intrinsics (P2.2)"))))
 
 (defn- tower? [x] (nt/tower? x))                          ; BigInt, Ratio or BigDecimal
 (defn ^{:twin "core/number?"} number? [x] (let [k (sq/kind x)] (sq/bool (if (num-k? k) true (if (= k 18) (tower? x) false)))))

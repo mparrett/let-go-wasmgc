@@ -16,6 +16,7 @@
             [wasm.phm :as m]
             [wasm.phs :as hs]
             [wasm.core :as c]
+            [wasm.math :as wm]
             [wasm.reader :as rd]
             [wasm.numtower :as nt]
             [ir.passes.pipeline :as pipeline]
@@ -334,9 +335,8 @@
       (same ((:not= nat) a b) (c/not-eq (W a) (W b)))
       (same ((:max nat) a b) (c/max (W a) (W b)))
       (same ((:min nat) a b) (c/min (W a) (W b)))
-      (when-not (or (float? a) (float? b))                ; float quot/mod: named limit (needs f64 div)
-        (same ((:mod nat) a b) (c/mod (W a) (W b)))
-        (same ((:quot nat) a b) (c/quot* (W a) (W b)))))))
+      (same ((:mod nat) a b) (wm/mod (W a) (W b)))
+      (same ((:quot nat) a b) (wm/quot* (W a) (W b))))))
 
 (deftest numbers-arities-and-unary
   (c/install!)
@@ -369,11 +369,12 @@
     (same (bit-and a b) (c/bit-and* (W a) (W b))))
   (same (apply bit-and [1]) (c/bit-and* (W 1)))
   (same (apply bit-and [1 2 3]) (c/bit-and* (W 1) (W 2) (W 3)))
-  (same (apply quot [7.5 0]) (c/quot* (W 7.5) (W 0)))
-  (same (apply mod [7 0.0]) (c/mod (W 7) (W 0.0)))
-  (doseq [[a b] [[7.5 2] [7 2.0] [-7.5 2.5]]]                ; float quot/mod: named limit until f64 div/trunc
-    (is (string/starts-with? (second (res #(c/quot* (W a) (W b)))) "lower-wasm: ") (pr-str [:quot a b]))
-    (is (string/starts-with? (second (res #(c/mod (W a) (W b)))) "lower-wasm: ") (pr-str [:mod a b]))))
+  (same (apply quot [7.5 0]) (wm/quot* (W 7.5) (W 0)))
+  (same (apply mod [7 0.0]) (wm/mod (W 7) (W 0.0)))
+  ;; a Float operand: numQuotFloat / numModFloat (wasm.math, since piece 2b)
+  (doseq [[a b] [[7.5 2] [7 2.0] [-7.5 2.5] [7.5 -2.0] [-7.5 -2.0] [1e300 3.0] [5.0 ##Inf] [##Inf 2.0] [##NaN 1.0] [0.0 -3.0]]]
+    (same (apply quot [a b]) (wm/quot* (W a) (W b)))
+    (same (apply mod [a b]) (wm/mod (W a) (W b)))))
 
 ;; ---------------------------------------------------------------------------
 ;; Equality, compare, hash (incl. the seq.lg print hook)
@@ -794,6 +795,9 @@
               :let [v (when (symbol? sym) (in-ns* #(resolve sym)))
                     vname (str v)]
               :when (not (or (some #(string/starts-with? vname (str "#'wasm." % "/")) ["core" "seq" "pvec" "str" "phm" "phs" "arrays" "sorted" "numtower"])
+                             ;; piece 2b: the promotion table, plain lg shared by every
+                             ;; target; the boundary is tw-in / tw-out
+                             (string/starts-with? vname "#'let-go.lang.tower/")
                              (and (string/starts-with? vname "#'wasm.intrinsics/")
                                   (or (:intrinsic (meta v)) (:wasm.intrinsics/kind @v)))
                              (and (string/starts-with? vname "#'core/") (ir-op-fns (symbol (name sym))))))]

@@ -120,6 +120,13 @@
 ;; P2.11 (F9, D87): param indices analysis must leave boxed although
 ;; infer-arg-types would type them :int (see float-tainted-params)
 (def ^:dynamic *box-param-idx* #{})
+;; piece 2b (git-issue:4d19ae0): bound true while analysing one of let-go's own
+;; core-lg defns. Natively their params take any number ((pos? 1/2), a BigInt
+;; through (> x 0)), and no caller fixpoint covers them, so a param typed :int
+;; only because it meets arithmetic or a comparison is a number there:
+;; float-tainted-params boxes it. Bit ops and indexes keep it :int (natively
+;; those reject a BigInt too). The dialect and let-go.lang keep i64 params.
+(def ^:dynamic *number-params* false)
 ;; P1.7 (bug-01): when bound to an atom, lowering records the call-boundary
 ;; facts the driver's param-typing fixpoint needs: {:viol #{[var argc]}} for
 ;; a call that passes a boxed value to a typed param, {:value #{var}} for a
@@ -1565,6 +1572,11 @@
       (and (cmp-ops op) (= 2 (count refs)))
       (set (str "(" (cmp-ops op) " " (op-int-arg op (first refs)) " " (op-int-arg op (second refs)) ")"
                 (coerce :bool (ty nid))))
+      ;; piece 2b (git-issue:4d19ae0): a boxed inc/dec operand may be any
+      ;; number, so it goes to the runtime's twin (an Int inline there, a
+      ;; Float, BigInt or Ratio through wasm.core's add2/sub2), as + - * do
+      (and *rt* (#{:inc :dec} op) (= 1 (count refs)) (= :box (ty (first refs))))
+      (direct-call-wat nid (callee-sig (lw-rt/rt-var 'core (if (= op :inc) 'inc* 'dec*))) refs)
       (and (#{:inc :dec} op) (= 1 (count refs)))
       (int-arith nid (if (= op :inc) :add :sub) (op-int-arg op (first refs)) "(i64.const 1)")
       ;; P2.14: a boxed operand of a sign predicate may be a Float (quality
@@ -1584,6 +1596,9 @@
                 (op-int-arg op (first refs)) " (i64.const 0))" (coerce :bool (ty nid))))
       (and (= op :bit-not) (= 1 (count refs)))
       (set (str "(i64.xor " (op-int-arg op (first refs)) " (i64.const -1))" (coerce :int (ty nid))))
+      ;; likewise quot with a boxed operand: wasm.math's twin (Int, Float, tower)
+      (and *rt* (= op :quot) (= 2 (count refs)) (some #(= (ty %) :box) refs))
+      (direct-call-wat nid (callee-sig (lw-rt/rt-var 'math 'quot*)) refs)
       (and (int-ops op) (= 2 (count refs)))
       ;; a boxed operand's unbox is a call: stage it so int-op-wat may repeat it
       (let [stage (fn [r l] (if (= (ty r) :box)
@@ -2412,6 +2427,7 @@
                     :bit-and :bit-or :bit-xor :bit-and-not :bit-not :bit-shift-left :bit-shift-right
                     :unsigned-bit-shift-right})
 (def float-meet-ops #{:add :sub :mul :div :lt :lte :gt :gte :eq :zero? :pos? :neg? :inc :dec})
+(def number-meet-ops #{:add :sub :mul :div :quot :lt :lte :gt :gte :zero? :pos? :neg? :inc :dec})
 
 (defn float-tainted-params
   "Indices of :int params of analysed fn info whose value meets a float."
@@ -2437,10 +2453,12 @@
                              T insts))
               T (loop [T seeds] (let [T2 (step T)] (if (= T2 T) T (recur T2))))]
           (set (for [u insts
-                     :when (contains? float-meet-ops (ir/op u f))
+                     :let [op (ir/op u f)]
+                     :when (or (contains? float-meet-ops op) (and *number-params* (contains? number-meet-ops op)))
                      :let [rs (ir/refs u f)]
-                     :when (or (some #(= :float (ty %)) (cons u rs))
-                               (and (not= :eq (ir/op u f)) (some #(= :box (ty %)) rs)))
+                     :when (or (and *number-params* (contains? number-meet-ops op))
+                               (some #(= :float (ty %)) (cons u rs))
+                               (and (not= :eq op) (some #(= :box (ty %)) rs)))
                      r rs :when (= :int (ty r))
                      i (get T r)]
                  i)))))))
@@ -3664,7 +3682,7 @@
                   ;; are not covered by the driver's param-typing fixpoint,
                   ;; and typeinfer types a param :int from int ops alone, so
                   ;; a float or nil argument would hit the unbox error
-                  info (assoc (binding [*box-params* (boolean (:lib d))]
+                  info (assoc (binding [*box-params* (boolean (:lib d)) *number-params* (boolean (:core-lg d))]
                                 (analyze-fn s (rt-fn-name v argc multi?) multi?))
                               :export? false :lib (:lib d) :var v :argc argc)]
               (swap! *sigs* update v (fn [e] (let [e (or e {:multi? multi? :base (str (:name d)) :var v})
