@@ -890,7 +890,10 @@
   (cond (not (rx? re)) (raise-lit "re-seq expected Regex")
         (not (string? s)) (raise-lit "re-seq expected String")
         :else (let [ng (rx-ngroups re) ms (rx-all (rx-ast re) (rx-chars s) -1)]
-                (if (empty? ms) nil (apply list (map (fn [m] (rx-value s ng m)) ms))))))
+                (cond (empty? ms) nil
+                      ;; one walk for every match (wasm.str/subs-runs), not a subs each
+                      (= ng 0) (apply list (wasm.str/subs-runs s (reduce (fn [v m] (conj v (nth m 0) (nth m 1))) [] ms)))
+                      :else (apply list (map (fn [m] (rx-value s ng m)) ms))))))
 
 (defn split-v
   "core/split: a regex separator splits as Go's Regexp.Split (string.lg's
