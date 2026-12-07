@@ -1,0 +1,16 @@
+id: 9e3d609
+v: 2
+title: The carried compiler types let-go.lang.bignum/bitlen as native does
+status: open
+priority: medium
+created: 2026-12-07T16:20:28Z
+updated: 2026-12-07T16:20:28Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: At main 1c06e87 the backend carried as a module (corpus/host/compile.lg, built as checks/self-compile-module.sh builds it) compiles corpus/scalar/os-args.lg to text that differs from the renamed copy run natively with the same flags (driver --no-rtlib): native gives let-go.lang.bignum/bitlen (result i64), the module (result (ref null eq)), and the module adds one data segment ("cannot negate "). fib.clj and ref.lg agree byte for byte. Both texts assemble; the row that compares them (P12.4) runs ref.lg only, so nothing gates this.
+ 
+ Facts that close it:
+ 
+ - F1 the cause named: which decision differs between the two runs, with file:line.
+ - F2 os-args.lg: the module text equals the native copy text (cmp exit 0), and the comparison runs as a check over more than ref.lg.
