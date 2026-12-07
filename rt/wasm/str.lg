@@ -808,7 +808,9 @@
   "The substrings of s at the rune ranges in runs, a vector [start0 end0
    start1 end1 ...], as a vector of Strings. Ranges in increasing order cost
    one walk over s in all; a start before the previous end walks from the
-   start again. The ranges are the caller's (a regex's matches): in range."
+   start again. Unlike subs it checks nothing: the ranges must be in range
+   with end >= start and the vector of even length. lw-ext's re-seq-v, its
+   one caller, passes the regex engine's matches, which are."
   [s runs]
   (let [bs (str-bytes s) n (wasm/alen bs) cnt (pv/vcount runs)]
     (loop [k 0 i 0 r 0 v (pv/empty-vec)]
