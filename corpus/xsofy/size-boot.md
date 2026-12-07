@@ -1,16 +1,16 @@
-# P4.3: lane 5 size and boot (measured 2026-11-09, checks/size-boot.sh)
+# P4.3: lane 5 size and boot (measured 2026-12-06, checks/size-boot.sh)
 
-xsofy feeb420, lg dbccbf0f (`lg-dbccbf0f63`), headless Chromium via zz-boot-time-probe.mjs, 5 runs per lane, medians.
+xsofy 45de549, lg da4e1b01 (`lg-da4e1b0162`), headless Chromium via checks/boot-time-probe.mjs, 5 runs per lane, medians.
 Bundle = every file the page fetches (shell included in both). Boot times are from navigation; the title card itself
 animates for part of the time-to-title on every lane.
 
 | lane | bundle raw | brotli -q 11 | gzip -9 | time-to-title | time-to-map |
 |---|---|---|---|---|---|
-| lane 5: lower-wasm (emitted) | 545 KB | 153 KB | 181 KB | 4108 ms | 5213 ms |
-| stock Go (lg -w, let-go dbccbf0f) | 9.34 MB | 6.80 MB | 6.91 MB | 4920 ms | 6836 ms |
+| lane 5: lower-wasm (emitted) | 544 KB | 153 KB | 181 KB | 4841 ms | 5909 ms |
+| stock Go (lg -w, let-go da4e1b01) | 9.39 MB | 6.82 MB | 6.92 MB | 4996 ms | 6664 ms |
 | TinyGo (recorded 2026-09-20, not re-run) | 2.3 MB | 1.27 MB (floor build) | 1.70 MB (floor build) | 8725 ms | 12553 ms |
 
-Lane 5 module alone: 1,915,587 B as emitted, 446,252 B after `wasm-opt -O3` (served), 118,366 B brotli, 140,719 B gzip.
-Runs (ms): lane 5 title [4165, 4089, 4108, 4074, 4112], map [5251, 5209, 5213, 5192, 5228]; stock title [4919, 5040, 4966, 4919, 4920], map [6819, 7005, 6916, 6786, 6836].
+Lane 5 module alone: 1,952,922 B as emitted, 445,202 B after `wasm-opt -O3` (served), 118,588 B brotli, 140,794 B gzip.
+Runs (ms): lane 5 title [4841, 4825, 4776, 4861, 4891], map [5909, 5909, 5860, 5945, 5974]; stock title [5034, 5058, 4964, 4996, 4995], map [6667, 6692, 6663, 6664, 6662].
 TinyGo row: memory `letgo-aot-tinygo-xsofy-lanes` (xsofy 0e2a8b8 × let-go 36b13f79, another day and load); its 2.3 MB is
 the raw bundle, its compressed figures are the 2026-09-20 footprint audit's floor build (wasm-opt -Oz, external wasm).
