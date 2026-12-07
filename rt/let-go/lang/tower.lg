@@ -25,6 +25,12 @@
 ;; - Unary - and abs downgrade a BigInt to an Int when it fits; a Ratio stays.
 ;; - Comparisons are exact among Int, BigInt and Ratio, float64 with a Float;
 ;;   == has no BigInt-with-Float arm (false), though <= does.
+;;
+;; One deliberate divergence: a Ratio against NaN. numbers.go's numCmpFallback
+;; compares the two with < and >, answers 0 when neither holds, so natively
+;; (<= 1/2 ##NaN), (>= 1/2 ##NaN) and (== 1/2 ##NaN) are true in either order.
+;; This file answers IEEE (false), as Clojure does; the fix belongs in
+;; numbers.go, and bignum-arith.lg carries no NaN operand until it lands.
 (ns let-go.lang.tower
   (:refer-clojure :exclude [quot rem mod abs])
   (:require [let-go.lang.bignum :as b]))
