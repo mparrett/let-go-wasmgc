@@ -28,8 +28,7 @@
             [wasm.seq :as sq]
             [wasm.str :as s]
             [wasm.core :as c]
-            [wasm.numtower :as nt]
-            [let-go.lang.tower :as tw]))
+            [wasm.numtower :as nt]))
 
 ;; The one runtime global (D39): rand-int's generator state.
 (wasm/defstruct MGlobals [[:mut :i64]])
@@ -596,7 +595,7 @@
          (cond (= k 1) (let [n (sq/unbox-int x)] (if (< n 0) (sq/box-int (wasm/i64-sub 0 n)) x))
                (= k 22) (let [f (s/unbox-float x)] (if (< f 0.0) (s/box-float (* -1.0 f)) x))
                (nt/decimal? x) (c/raise-bigdec)
-               (nt/bigrat? x) (c/tw-out (tw/abs x))
+               (nt/bigrat? x) (c/tw-abs x)
                :else (raise-str (s/str (lit (wasm/bytes-of-string "cannot abs ")) (tn x))))))
   ([x y] (raise-arity 2))
   ([x y & more] (raise-arity (+ 2 (sq/unbox-int (sq/count more))))))

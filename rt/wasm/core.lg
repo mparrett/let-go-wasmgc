@@ -219,6 +219,7 @@
 (defn tw-out [r]
   (let [k (tw/kind-of r)]
     (cond (= k 1) (sq/box-int (tw/as-int r)) (= k 22) (s/box-float (tw/as-float r)) (= k 0) (wasm/null) :else r)))
+(defn tw-abs "abs of a BigInt or Ratio (wasm.math's abs*)." [x] (tw-out (tw/abs x)))
 (defn tw-arith "tower's x op y; where numbers.go has no arm, its \"cannot <op> A and B\"." [op prefix a b]
   (let [r (tw-out (tw/arith op (tw-in a) (tw-in b)))] (if (wasm/null? r) (raise-two prefix a b) r)))
 
