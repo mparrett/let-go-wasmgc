@@ -44,7 +44,7 @@ Counts as of 2026-10-20 unless dated otherwise.
   `checks/jank-suite.sh` against native lg) passes 184 files (as of 2026-12-07) on the WasmGC
   lane; `corpus/jank/baseline-wasm.tsv` ratchets the count, so a pull request
   may not drop a file. Of the rest, 48 print something other than native lg,
-  6 stop at a named limit and 3 do not compile (`checks/jank-suite.sh` prints
+  6 still stop on Ratio, BigInt or BigDecimal and 3 do not compile (`checks/jank-suite.sh` prints
   the table).
 - **On the llvm target** (as of 2026-11-14), the same programs compile to
   native binaries. xsofy and legmacs run on it as interactive
