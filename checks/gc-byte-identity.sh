@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # GC regression guard, baseline frozen at the last pre-linear main (re-frozen 2026-12-07 at
+# b4b9f3f, #128's merge: #126 carries let-go.lang.tower and let-go.lang.bignum into every module that
+# does arithmetic through the evaluator (about 12 KB each) and #127 adds wasm.str/subs-runs, while
+# scalar programs shrink 11 bytes and legmacs 2 KB; P7.0, P7.11 and P12.3 MATCH; before that 2026-12-07 at
 # 69f1e2b, #123's merge: the let-go pin moves to da4e1b01 and the runtime takes let-go#1113's
 # vector/seq equality and hashes, so corpus/eval/errors/compile.lg's module moves while P7.0, P7.11
 # and P12.3 MATCH; before that 2026-11-21 at
@@ -92,7 +95,7 @@ for a in "$@"; do
 done
 [ "$capture$default_only" != 11 ] || { echo "--capture and --default-only cannot combine: capture compares nothing" >&2; exit 2; }
 . checks/env.sh
-base=69f1e2bad09fde245a09cdfce94e06635d749136
+base=b4b9f3f9a1040bc4bc27733b5d710f69efa528d3
 cache=${LW_GC_BASELINE_DIR:-${TMPDIR:-/tmp}/lw-gc-byte-identity-$base}
 mkdir -p "$cache"
 t=$(mktemp -d)
