@@ -1,6 +1,7 @@
 # P4.3: lane 5 size and boot (measured 2026-12-06, checks/size-boot.sh)
 
 xsofy 45de549, lg da4e1b01 (`lg-da4e1b0162`), headless Chromium via checks/boot-time-probe.mjs, 5 runs per lane, medians.
+Times taken at load average 4 to 8; they do not compare with earlier captures taken on a quieter machine.
 Bundle = every file the page fetches (shell included in both). Boot times are from navigation; the title card itself
 animates for part of the time-to-title on every lane.
 

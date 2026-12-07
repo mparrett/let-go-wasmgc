@@ -1,6 +1,8 @@
 # P6.5: legmacs size and boot (measured 2026-12-06, checks/size-boot.sh --legmacs)
 
 legmacs 187fea2 `main.lg`, lg da4e1b01 (`lg-da4e1b0162`), headless Chromium via `checks/browser-boot.mjs --legmacs-time`, 5 runs per lane, medians.
+Times taken at load average 4 to 8; they do not compare with earlier captures taken on a quieter machine (170 ms on
+2026-11-19). A back-to-back run of the module before and after the pin move gave 494 and 498 ms, so the pin is not the cause.
 Bundle = every file the page fetches except xterm.js + addon-fit, which both pages load from cdn.jsdelivr.net. Times are
 from navigation: boot = first text in xterm, first frame = the *scratch* mode line on screen.
 
