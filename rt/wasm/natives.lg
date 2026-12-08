@@ -496,6 +496,20 @@
                 (= 24 (sq/kind r)) (limit "alter-meta! on an Atom (atoms carry no metadata)")
                 :else (raise-lit "alter-meta! expected Atom or Var")))))))
 
+;; CoreApplyDefMetaf (lang.go:9443) through ApplyVarMeta
+;; (golower_runtime.go:34): a def form's meta replaces the var's, which
+;; keeps the :ns its namespace gives it. ir.build's build-def calls this at
+;; build time, so the carried compiler reaches it on any def with meta
+;; (git-issue:006904d). The cell's :meta is what :private lookups read here;
+;; :dynamic needs no flag, as any var can take a binding.
+(defn ^{:twin "core/apply-def-meta!"} apply-def-meta! [& args]
+  (cond (not= 2 (count args)) (raise-lit "apply-def-meta! expects 2 args")
+        (not (var? (first args))) (raise-lit "apply-def-meta! expects a Var")
+        :else (let [v (first args) m (second args)]
+                (when (some? m)
+                  (alter-meta! v (fn [old] (if (:ns old) (assoc m :ns (:ns old)) m))))
+                v)))
+
 (defn ^{:twin "core/push-binding!"} push-binding! [v val]  ; PushBinding (native_prims.go:556)
   (let [key (cell-key v)]
     (cond (nil? key) (raise-lit "push-binding expected Var")
