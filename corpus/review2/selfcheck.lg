@@ -7,7 +7,7 @@
 ;;
 ;;   lg -source-paths rt corpus/review2/selfcheck.lg
 (require '[wasm.intrinsics :as wasm] '[wasm.pvec :as pv] '[wasm.seq :as sq] '[wasm.str :as s]
-         '[wasm.phm :as m] '[wasm.phs :as hs] '[wasm.core :as c] '[string])
+         '[wasm.phm :as m] '[wasm.phs :as hs] '[wasm.core :as c] '[wasm.math :as wm] '[string])
 (c/install!)
 
 (def array-type (type (object-array 0)))
@@ -147,7 +147,7 @@
          ["upper 日本" (r (upper-case "日本")) (r (R (s/upper-case (st "日本"))))]
          ["upper ßµÿ×" (r (upper-case "ßµÿ× x")) (r (R (s/upper-case (st "ßµÿ× x"))))]
          ["lower ÀÞ÷→😀" (r (lower-case "ÀÞ÷→😀 X")) (r (R (s/lower-case (st "ÀÞ÷→😀 X"))))]
-         ["(int ##NaN) is a named limit" "lower-wasm" (let [m (r (s/int (s/box-float ##NaN)))] (if (string/includes? m "TRAP lower-wasm:") "lower-wasm" m))]
+         ["(int ##NaN) is a named limit" "lower-wasm" (let [m (r (wm/int (s/box-float ##NaN)))] (if (string/includes? m "TRAP lower-wasm:") "lower-wasm" m))]
          ["Greek is a named limit" "lower-wasm" (let [m (r (R (s/upper-case (st "αβ"))))] (if (string/includes? m "TRAP lower-wasm:") "lower-wasm" m))]]
    "13" [["(type (type (repeat 2 1)))" (r (str (type (type (repeat 2 1))))) (r (R (s/str (c/type-of (c/type-of (sq/repeat (sq/box-int 2) (sq/box-int 1)))))))]
          ["(type (type 1))" (r (str (type (type 1)))) (r (R (s/str (c/type-of (c/type-of (sq/box-int 1))))))]

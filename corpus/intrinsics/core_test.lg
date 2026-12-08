@@ -693,7 +693,7 @@
    ["deref" deref c/deref] ["key" key c/key] ["val" val c/val] ["get" #(get % 0) #(c/get % (W 0))]
    ["assoc" #(assoc % 0 1) #(c/assoc % (W 0) (W 1))] ["dissoc" #(dissoc % 0) #(c/dissoc % (W 0))]
    ["compare" #(compare % :z) #(c/compare % (W :z))] ["keyword" keyword s/keyword] ["name" name s/name] ["namespace" namespace s/namespace]
-   ["symbol" symbol s/symbol] ["char" char s/char] ["int" int s/int] ["subs" #(subs % 0) #(s/subs % (W 0))] ["subs-i" #(subs "abc" %) #(s/subs (W "abc") %)]])
+   ["symbol" symbol s/symbol] ["char" char s/char] ["int" int wm/int] ["subs" #(subs % 0) #(s/subs % (W 0))] ["subs-i" #(subs "abc" %) #(s/subs (W "abc") %)]])
 
 (deftest raise-sweep
   (c/install!)
@@ -722,8 +722,8 @@
   (same (keyword 1 "a") (s/keyword (W 1) (W "a")))
   (same (keyword "a" 1) (s/keyword (W "a") (W 1)))
   (same (char -1) (s/char (W -1)))
-  (same (int 2147483648) (s/int (W 2147483648)))
-  (same (int 3e9) (s/int (W 3e9)))
+  (same (int 2147483648) (wm/int (W 2147483648)))
+  (same (int 3e9) (wm/int (W 3e9)))
   (same (subs "abc" 1.5) (s/subs (W "abc") (W 1.5)))
   (same (vec (range 2.5)) (sq/vec (sq/range (W 2.5))))
   (same (str (type (range 2.5))) (s/str (c/type-of (sq/range (W 2.5)))))

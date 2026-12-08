@@ -1,0 +1,37 @@
+;; Oracle (git-issue:c16df93): int, long, double, float, rationalize, num and
+;; bigint over Int, Float, BigInt, Ratio and BigDecimal operands, plus the
+;; refusals. Operands pass an opaque identity so nothing folds at compile
+;; time; a raised error prints its message. (int ##NaN) is left out: Go's
+;; int64(NaN) is platform-defined and the backend traps on it. NaN is
+;; computed: a literal ##NaN hangs the compile (git-issue:a5c845a).
+;; A Float's bigint and rationalize go through its shortest decimal text,
+;; so 1152921504606846976.0 (2^60) gives 1152921504606847000.
+
+(defn id [x] (if (= 99 (count *command-line-args*)) nil x))
+(defn try* [f] (try (let [v (f)] (str (pr-str v) " " (type v))) (catch Exception e (str "ERR " (ex-message e)))))
+(defn row [label f xs]
+  (println label (apply str (interpose " | " (for [x xs] (try* #(f (id x))))))))
+
+(def int-xs [7 -7 0 2147483647 2147483648 -2147483649 9223372036854775807])
+(def floats [3.75 -2.5 0.0 -0.0 0.1 1e-10 1.5e-7 123456789.125 3000000000.0
+             1152921504606846976.0 1e21 -1e22 1e300 ##Inf ##-Inf])
+(def bigs [3N -3N 3000000000N 9223372036854775808N 99999999999999999999N])
+(def ratios [7/2 -7/2 1/3 -9/2 (/ 1 9223372036854775808N) (/ 99999999999999999999N 2)])
+(def decs [1.5M -2.5M 2.5e3M 1e-3M 12345678901234567890123M])
+(def others [nil "1" \a true false :k])
+
+(doseq [[nm f] [["int" int] ["long" long] ["double" double] ["float" float]
+                ["rationalize" rationalize] ["num" num] ["bigint" bigint]]]
+  (row (str nm " int") f int-xs)
+  (row (str nm " float") f floats)
+  (row (str nm " bigint") f bigs)
+  (row (str nm " ratio") f ratios)
+  (row (str nm " bigdec") f decs)
+  (row (str nm " other") f others))
+(def nan (* 0.0 ##Inf))
+(row "long nan" long [nan])
+(row "double nan" double [nan])
+(row "float nan" float [nan])
+(row "rationalize nan" rationalize [nan])
+(row "num nan" num [nan])
+(row "bigint nan" bigint [nan])
