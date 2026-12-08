@@ -670,7 +670,9 @@
   (when *unit-notes* (swap! *unit-notes* update k (fnil conj []) v)))
 
 (defn const-kind [v]
-  (cond (var? v) "var" (vector? v) "vector" (map? v) "map" (set? v) "set" (char? v) "char"
+  ;; a regex stand-in is a symbol here, also where symbol? says it is not
+  ;; (the backend carried as a module: rt/wasm/core.lg's symbol?, F-h)
+  (cond (var? v) "var" (:lw/regex (meta v)) "symbol" (vector? v) "vector" (map? v) "map" (set? v) "set" (char? v) "char"
         (float? v) "float" (seq? v) "list" (symbol? v) "symbol" :else (str (type v))))
 
 (defn phase2-const-wat
@@ -3950,8 +3952,12 @@
   [v]
   (cond
     (var? v) (var-const-form v)
-    ;; P2.14: a regex stand-in keeps its pattern in its metadata
-    (and (symbol? v) (:lw/regex (meta v)))
+    ;; P2.14: a regex stand-in keeps its pattern in its metadata. Not
+    ;; symbol?: the runtime's symbol? is false for a regex stand-in (as
+    ;; natively for a regex), so the backend carried as a module took the
+    ;; stand-in for another constant and its init read its own global
+    ;; (git-issue:006904d F-h)
+    (:lw/regex (meta v))
     ;; (str v): natively `namespace` refuses a meta'd symbol
     (list (lw-rt/rt-sym 'core 'with-meta) (list (lw-rt/rt-sym 'str 'sym-of-bytes) (list (lw-rt/rt-sym 'intrinsics 'bytes-of-string) (str v)))
           (const-form (meta v)))
@@ -3997,6 +4003,8 @@
   (cond (var? v) false
         (or (vector? v) (set? v)) (every? direct-const? v)
         (map? v) (every? (fn [e] (and (direct-const? (key e)) (direct-const? (val e)))) v)
+        ;; a regex stand-in before symbol?, which is false for one in a module
+        (:lw/regex (meta v)) (direct-const? (meta v))
         (symbol? v) (or (nil? (meta v)) (and (:lw/regex (meta v)) (direct-const? (meta v))))
         :else (or (nil? v) (boolean? v) (string? v) (keyword? v) (int? v) (float? v))))
 
@@ -4023,7 +4031,12 @@
     (string? v) (str "(struct.new $Str " (bytes-wat v) " (i64.const -1))")
     (keyword? v) (direct-need (direct-call (lw-rt/rt-ns 'str) 'kw-of-bytes [(bytes-wat (named-text v))]))
     ;; const-form*'s regex stand-in: (str v), as natively `namespace` refuses
-    ;; a meta'd symbol, under its compiled program as metadata
+    ;; a meta'd symbol, under its compiled program as metadata. Tested by
+    ;; its meta first: in a module symbol? is false for one (F-h)
+    (:lw/regex (meta v))
+    (direct-need (direct-call (lw-rt/rt-ns 'core) 'with-meta
+                              [(direct-need (direct-call (lw-rt/rt-ns 'str) 'sym-of-bytes [(bytes-wat (str v))]))
+                               (direct-expr (meta v) stmts nloc)]))
     (symbol? v) (if (meta v)
                   (direct-need (direct-call (lw-rt/rt-ns 'core) 'with-meta
                                             [(direct-need (direct-call (lw-rt/rt-ns 'str) 'sym-of-bytes [(bytes-wat (str v))]))

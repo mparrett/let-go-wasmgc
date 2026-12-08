@@ -1,0 +1,4 @@
+;; git-issue:006904d F-h: a regex literal is a constant the backend builds
+;; from lw-ext's stand-in; carried as a module it took the stand-in for a
+;; plain symbol and the constant's init read its own global
+(println (re-find #"b+" "abbbc") (clojure.string/split "a1b22c" #"[0-9]+"))
