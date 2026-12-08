@@ -3417,6 +3417,21 @@
   "Does a binding vector / param list (destructuring included) bind `-`?"
   [b] (some #(= '- %) (tree-seq coll? seq b)))
 
+;; p/expand-all turns a map or set literal with a computed element into an
+;; ir.forms MapForm or SetForm record, which map? and set? do not see, so the
+;; pre-build walkers below passed through one untouched: (- x) in
+;; {(hash (- x)) 1} reached build.lg's (sub 0 x), where 0 - NaN keeps the
+;; sign, and constfold then merged it with x (git-issue:006904d F-i). Each
+;; walker rebuilds the record through this, with f on every child. No
+;; destructuring or #(): see block-arg-leaves.
+(defn walk-form-record [f form]
+  (keep-meta form
+             (if (ir.forms/map-form? form)
+               (ir.forms/map-form (mapv (fn [e] [(f (nth e 0)) (f (nth e 1))]) (ir.forms/map-form-entries form)))
+               (ir.forms/set-form (mapv f (ir.forms/set-form-elements form))))))
+
+(defn form-record? [form] (or (ir.forms/map-form? form) (ir.forms/set-form? form)))
+
 (defn neg
   "Unary minus as the driver's rewrite emits it (unary-minus->unchecked);
    the backend lowers calls to it itself (neg-wat). Native semantics."
@@ -3468,6 +3483,7 @@
        (vector? form) (keep-meta form (mapv rw form))
        (map? form) (keep-meta form (into {} (map (fn [[k v]] [(rw k) (rw v)]) form)))
        (set? form) (keep-meta form (set (map rw form)))
+       (form-record? form) (walk-form-record rw form)
        :else form))))
 
 (defn bare-try->do
@@ -3484,6 +3500,7 @@
     (seq? form) (apply list (map bare-try->do form))
     (vector? form) (keep-meta form (mapv bare-try->do form))
     (map? form) (keep-meta form (into {} (map (fn [[k v]] [(bare-try->do k) (bare-try->do v)]) form)))
+    (form-record? form) (walk-form-record bare-try->do form)
     :else form))
 
 (defn fold-literal-ifs
@@ -3503,6 +3520,7 @@
     (seq? form) (apply list (map fold-literal-ifs form))
     (vector? form) (keep-meta form (mapv fold-literal-ifs form))
     (map? form) (keep-meta form (into {} (map (fn [[k v]] [(fold-literal-ifs k) (fold-literal-ifs v)]) form)))
+    (form-record? form) (walk-form-record fold-literal-ifs form)
     :else form))
 
 (defn seq-loop-bindings
@@ -3528,6 +3546,7 @@
     (seq? form) (apply list (map seq-loop-bindings form))
     (vector? form) (keep-meta form (mapv seq-loop-bindings form))
     (map? form) (keep-meta form (into {} (map (fn [[k v]] [(seq-loop-bindings k) (seq-loop-bindings v)]) form)))
+    (form-record? form) (walk-form-record seq-loop-bindings form)
     :else form))
 
 (defn- user-meta [form] (not-empty (dissoc (meta form) :line :column)))

@@ -114,3 +114,9 @@
 ;; `[f & maps]` compiles now)
 (show "merge-with" (merge-with + {:a 1 :b 2} {:a 10 :c 3}))
 (show "merge-with-3" (merge-with into {:a [1]} {:a [2]} {:a [3] :b [0]}))
+;; git-issue:006904d F-i: a map literal with a computed key or value is an
+;; ir.forms record after expansion, and the pre-build rewrites passed it
+;; through: (- x) in it became (sub 0 x), so a NaN kept its sign (one entry,
+;; not two) and MinInt64 overflowed where native wraps
+(show "computed-key-neg-nan" (let [x ##NaN] (count {(hash x) 1 (hash (- x)) 2})))
+(show "computed-val-neg-minint" (let [x (bit-shift-left 1 63)] (try {:k (- x)} (catch Exception e (ex-message e)))))
