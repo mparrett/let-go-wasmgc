@@ -1,0 +1,4 @@
+;; P12.4 fixture (git-issue:006904d): with-out-str reaches lw-ext's capture
+;; intrinsics, which the carried compiler emitted as ordinary calls until the
+;; program table kept their metadata. Natively this prints 5.
+(println (count (with-out-str (print 12345))))

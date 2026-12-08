@@ -1356,7 +1356,12 @@
         all-names (table-var-names ns-sym var-globals main-defn-vars)
         ;; a var the program also names by #'x keeps that constant (the
         ;; var-const-form one, full meta) so (= (resolve 'x) #'x) holds
-        rooted? (fn [nm] (contains? @rooted-vars (lw-rt/ns-var ns-sym (symbol nm))))
+        ;; an ^:intrinsic var too (git-issue:006904d): its calls are emitted
+        ;; inline only when lw-rt/intrinsic? sees :intrinsic, :wasm and :type
+        ;; on the var, and the carried compiler resolves lw-ext's names
+        ;; through this table, whose stand-ins keep :name and :ns only
+        rooted? (fn [nm] (let [v (lw-rt/ns-var ns-sym (symbol nm))]
+                           (or (contains? @rooted-vars v) (lw-rt/intrinsic-meta? v))))
         names (vec (remove rooted? all-names))
         rooted (filter rooted? all-names)
         ns-obj (the-ns ns-sym)
