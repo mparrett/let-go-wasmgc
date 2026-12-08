@@ -1,0 +1,15 @@
+;; Oracle (git-issue:9e3d609): (symbol v) of a var names its namespace by
+;; the external name, as CoreSymbolf's externalNSName does: clojure.core,
+;; not core. let-go's IR passes name a :load-var's var this way, and
+;; typeinfer's clojure.core rules (alength is an Int) key on it, so a
+;; difference here changes what the carried compiler types.
+(require '[clojure.set] '[clojure.walk] '[clojure.string])
+
+(defn id [x] (if (= 99 (count *command-line-args*)) nil x))
+(defn mine [] 1)
+
+(doseq [v [(id #'alength) (id #'inc) (id #'clojure.core/aget) (id #'clojure.string/join)
+           (id #'clojure.set/union) (id #'clojure.walk/postwalk) (id #'mine)]]
+  (let [s (symbol v)]
+    (println (pr-str s) (pr-str (namespace s)) (pr-str (name s)) (pr-str (str v))
+             (= s (symbol (namespace s) (name s))))))
