@@ -15,3 +15,6 @@ description: The driver never finishes compiling a program in which a fn returns
  - F1 the cause, with file:line: UNKNOWN. Hypothesis: a driver fixpoint (boxing, param typing or rt-fixpoint!) compares IR with =, and (= ##NaN ##NaN) is false, so a body holding the literal never looks settled.
  - F2 (println (pr-str ((fn [] ##NaN)))) and ((fn [x] ##NaN) 1) compile and MATCH native under checks/oracle.sh (command and exit), as rows in corpus/wasm/floats.lg.
  - F3 gate 2 exits 0 at the head.
+
+## Comments
+[2026-12-08T00:20:05Z] Matt Parrett: F1 ESTABLISHED: the loop is upstream, in let-go's ir.passes.pipeline/expand-fully (pkg/rt/core/ir/passes/pipeline.lg:500 at the pin and at let-go main 121f22f9). It macroexpands until (= e f); a fully expanded (fn* ([] ##NaN)) comes back as the same object but is never = to itself, since (= ##NaN ##NaN) is false. Native repro: (require '[ir.passes.pipeline :as p]) (p/expand-all '(fn [] ##NaN)) never returns; the ##Inf form returns at once. (defn f [] ##NaN) compiles because defn's expansion reaches fn* by another path. Fix: (or (identical? e f) (= e f)) in that loop; with it redefined, (def f (fn [] ##NaN)) and ((fn [x] ##NaN) 1) expand at once. Next: a let-go PR with the fix and a test; this issue closes when the pin carries it and the F2 rows MATCH.
