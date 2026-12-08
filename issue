@@ -37,3 +37,4 @@ description: For scalar programs the self-compiled compiler's output is byte-ide
  F-i UNKNOWN NaN literals: native emits nan and nan:0x8000000000001, the module -nan and -nan:0x8000000000001 (sign bit in the module's float printer or reader).
  F-j UNKNOWN core/cycle: the module builds it as $FnV with a __valseq entry, native as $Fn.
  The remaining lines are local renumbering that follows from these. basic.lg still stops at D52 (a call with more than 4 arguments).
+[2026-12-08T19:20:01Z] Matt Parrett: F-i ESTABLISHED and fixed by #140: nan-spellings in lower_wasm.lg is a map literal with computed keys, which expansion makes an ir.forms MapForm; the pre-build rewrites passed it through, so (- lit) became (sub 0 lit) and folded to lit. Witness: P12.4 with nsform.lg on #140 plus #139 (2026-12-08) has no NaN line left in its diff against native (440 differing lines, from 444). F-g, F-h and F-j remain as recorded.
