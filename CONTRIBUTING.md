@@ -278,6 +278,9 @@ mirror of that workspace. In practice:
   branch, built by `host/build-pages.sh` on a machine with the
   setup above and pushed by hand after a round.
 - Design decisions keep landing in `DECISIONS.md` with the next number.
+  A decision starts as a board issue, where it is proposed and discussed;
+  the pull request that settles it writes the dated D-entry, names the
+  issue id in it, and amends any earlier entry it changes in place.
 
 ## Issues
 
