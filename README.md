@@ -1,3 +1,7 @@
+<p align="center">
+<img src="docs/logo.png" alt="A blue lambda gopher with dragon horns and wings" width="160" />
+</p>
+
 # let-go-wasmgc
 
 Compile [let-go](https://github.com/nooga/let-go) programs to small
