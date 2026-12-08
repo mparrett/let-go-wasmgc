@@ -133,3 +133,20 @@
 (defn tick [x] (swap! hits inc) x)
 (def lz5 (take 3 (map tick (iterate inc 0))))
 (show "iterate-take-count" [(vec lz5) @hits])
+
+;; subvec's start and end through vm.ToInt (git-issue:eb95b5b): a BigInt
+;; inside int64, a Ratio or a BigDecimal truncated, a Boolean as 1 or 0; a
+;; BigInt outside int64 is refused with native's text
+(defn show-or-err [label f] (println label (try (pr-str (f)) (catch Exception e (str "raised: " (ex-message e))))))
+(show-or-err "subvec-bigint" #(subvec [0 1 2 3] 1N))
+(show-or-err "subvec-bigint-end" #(subvec [0 1 2 3] 0N 2N))
+(show-or-err "subvec-ratio" #(subvec [0 1 2 3] 3/2 7/2))
+(show-or-err "subvec-bigdec" #(subvec [0 1 2 3] 1.5M))
+(show-or-err "subvec-bool" #(subvec [0 1 2 3] true false))
+(show-or-err "subvec-bigint-out" #(subvec [0 1 2 3] 99999999999999999999N))
+(show-or-err "subvec-bigint-end-out" #(subvec [0 1 2 3] 0 99999999999999999999N))
+
+;; a Float start or end saturates as intFromFloat64 does: NaN is 0
+(show-or-err "subvec-nan" #(subvec [0 1 2] ##NaN))
+(show-or-err "subvec-inf" #(subvec [0 1 2] ##Inf))
+(show-or-err "subvec-neg-inf-end" #(subvec [0 1 2] 0 ##-Inf))

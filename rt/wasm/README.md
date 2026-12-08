@@ -196,8 +196,10 @@ checks everything else live.
   native, and so does arithmetic with a BigInt or Ratio operand (D243: `+ -
   * / quot rem mod inc dec abs`, the comparisons and `==`, through
   `let-go.lang.tower`). `bigint` of a Float truncates toward zero and does
-  not reach past int64; `repeat`, `subvec` and the other vm.ToInt sites take
-  an Int or a Float, not a BigInt.
+  not reach past int64. `repeat`, `subvec` and a sort comparator's answer go
+  through vm.ToInt as native does (`wasm.numtower/to-int`): a BigInt inside
+  int64, a Ratio or BigDecimal truncated, a Boolean as 1 or 0 (`repeat`
+  refuses one first).
 - BigDecimal is a literal-only value (D233): `1.5M`, `1E+10M` and `1p3M` read
   as native does, print (`1.0M` and `1M` are one value), hash as the Float of
   their value, are `=` to a BigDecimal alone and `==`, `<`, `compare` and
