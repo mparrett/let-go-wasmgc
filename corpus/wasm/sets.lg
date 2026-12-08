@@ -82,3 +82,5 @@
 (show "pr-nested" #{[1 #{2}]})
 (show "as-key" (get {#{1 2} :v} #{2 1}))
 (show "eq-vec-vs-list-member" [(= #{[1]} #{(list 1)}) (= #{[1 2]} #{(seq [1 2])}) (contains? #{[1]} (list 1))])
+;; git-issue:006904d F-i: the same for a set literal with a computed member
+(show "computed-member-neg-nan" (let [x ##NaN] (count #{(hash x) (hash (- x))})))
