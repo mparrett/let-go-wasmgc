@@ -1,0 +1,6 @@
+;; P12.4 fixture (git-issue:006904d): string/trim and string/includes? share
+;; a NativeFn with another native, so natively their twin is found by value;
+;; the carried compiler finds it by name (the snapshot's :value-twins).
+;; Natively this prints: a true
+(require '[clojure.string :as s])
+(println (s/trim "  a  ") (s/includes? "abc" "b"))
