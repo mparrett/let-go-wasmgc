@@ -72,6 +72,12 @@ LG_ARGS="-source-paths ../legmacs" checks/native-run.sh ../legmacs/main.lg
 
 Issues and pull requests are welcome.
 
+## How this is built
+
+Much of the code and documentation here is written with AI coding tools,
+directed and reviewed by the maintainers. The logo was adapted from
+let-go's mascot.
+
 ## License
 
 MIT; see [LICENSE](LICENSE). [NOTICE](NOTICE) lists the material taken from
