@@ -14,3 +14,7 @@ description: For scalar programs the self-compiled compiler's output is byte-ide
 
 ## Comments
 [2026-10-19T05:48:38Z] Matt Parrett: Status 2026-10-18: no change since 10-11. #43 through #51 landed under the byte guard (29 programs identical in both lanes), which proves the scalar fixed point holds at each head but says nothing new about the eval-heavy programs. The ordering source is still unlocated. Not before the numeric tower piece 2 re-freeze.
+[2026-12-08T08:10:16Z] Matt Parrett: Status 2026-12-08, at #132's head (913369a), checks/self-compile-assemble.sh with LW_SC_FIXTURES set to three eval programs, load ~8:
+ F-a ESTABLISHED: corpus/eval/program/apply-update-warm-cache.lg compiles in the module (389 s) and its text differs from the native driver's: 990 native-only lines, 62 carried-only. It is not an ordering difference. Native emits the capture intrinsics inline ($rt_capture_begin) where the carried compiler emits calls to an ordinary $lwx.lw-ext/capture-begin, and native keeps wasm.str/includes?, trim, triml and trimr, which the carried output drops.
+ F-b ESTABLISHED: corpus/eval/program/basic.lg stops in the module with "a call with more than 4 arguments (D52)", and nsform.lg with "core/apply-def-meta! has no twin". Both are carried-compiler limits reached before any text exists to compare.
+ Two candidate sources for F-a, a probe for each running now: lw-rt/intrinsic?* reading the namespace of an lw-ext var stand-in in the module, and twins-by-value, which is empty in the module by design (lw_rt.lg, the named limit above twin-of*).
