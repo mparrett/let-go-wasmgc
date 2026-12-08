@@ -4005,7 +4005,7 @@
         (map? v) (every? (fn [e] (and (direct-const? (key e)) (direct-const? (val e)))) v)
         ;; a regex stand-in before symbol?, which is false for one in a module
         (:lw/regex (meta v)) (direct-const? (meta v))
-        (symbol? v) (or (nil? (meta v)) (and (:lw/regex (meta v)) (direct-const? (meta v))))
+        (symbol? v) (nil? (meta v))
         :else (or (nil? v) (boolean? v) (string? v) (keyword? v) (int? v) (float? v))))
 
 (defn- direct-call
@@ -4037,11 +4037,7 @@
     (direct-need (direct-call (lw-rt/rt-ns 'core) 'with-meta
                               [(direct-need (direct-call (lw-rt/rt-ns 'str) 'sym-of-bytes [(bytes-wat (str v))]))
                                (direct-expr (meta v) stmts nloc)]))
-    (symbol? v) (if (meta v)
-                  (direct-need (direct-call (lw-rt/rt-ns 'core) 'with-meta
-                                            [(direct-need (direct-call (lw-rt/rt-ns 'str) 'sym-of-bytes [(bytes-wat (str v))]))
-                                             (direct-expr (meta v) stmts nloc)]))
-                  (direct-need (direct-call (lw-rt/rt-ns 'str) 'sym-of-bytes [(bytes-wat (named-text v))])))
+    (symbol? v) (direct-need (direct-call (lw-rt/rt-ns 'str) 'sym-of-bytes [(bytes-wat (named-text v))]))
     (float? v) (float-wat v)
     (int? v) (if (and (>= v -1073741824) (< v 1073741824))
                (str "(ref.i31 (i32.const " v "))")
