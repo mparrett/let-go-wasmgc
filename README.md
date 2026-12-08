@@ -33,8 +33,8 @@ Experimental, and already running real programs:
 
 - xsofy and legmacs run as WasmGC modules (in the browser and under node)
   and as native binaries.
-- 184 of the 241 files in jank's shared Clojure test suite pass (as of
-  2026-12-07); a pull request may not lower that count.
+- 186 of the 241 files in jank's shared Clojure test suite pass (as of
+  2026-12-08); a pull request may not lower that count.
 - Not supported yet: arithmetic on BigDecimal, `go` blocks and channels,
   `defmulti`, and interop from the evaluator.
 

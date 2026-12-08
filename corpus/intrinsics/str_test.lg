@@ -15,6 +15,7 @@
             [wasm.seq :as sq]
             [wasm.str :as s]
             [wasm.core :as c]
+            [wasm.math :as wm]
             [ir.passes.pipeline :as pipeline]
             [string]))
 
@@ -349,9 +350,9 @@
   (same-err (char "") (s/char (->w "")))
   (same (char \x) (s/char (->w \x)))
   (doseq [x [\a \😀 (char 0xD800) 5 -2147483648 2147483647 2.7 -2.7 true false 2147483647.0 -2147483647.9]]
-    (same (int x) (s/int (->w x))))
+    (same (int x) (wm/int (->w x))))
   (doseq [x [3000000000 -2147483649 2147483647.9 -2147483648.9 2147483648.0 -2147483649.0 "a" :k]]
-    (same-err (int x) (s/int (->w x)))))
+    (same-err (int x) (wm/int (->w x)))))
 
 (deftest compare-values
   (doseq [[a b] [["a" "b"] ["b" "a"] ["a" "a"] ["abc" "ab"] ["é" "z"] ["￿" "𝄞"] ["" "a"]

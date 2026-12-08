@@ -270,3 +270,39 @@
         (decimal? x) (sq/box-int (int-of-f64 (d/to-f64 x)))
         (= 15 (sq/kind x)) (sq/box-int (if (sq/truthy? x) 1 0))
         :else (wasm/null)))
+
+;; ---------------------------------------------------------------------------
+;; Coercions (git-issue:c16df93): ToFloat's tower arms (numbers.go ToFloat),
+;; and the Float arms of CoreBigint and CoreRationalize, which go through
+;; the Float's shortest decimal text, not its binary value: natively
+;; (bigint (Math/pow 2 60)) is 1152921504606847000N.
+
+(defn to-f64 "ToFloat for a BigInt, Ratio or BigDecimal." [x] (if (decimal? x) (d/to-f64 x) (tower-f64 x)))
+
+(defn- dec-big "The BigInt of a shortest-dec's first k digits, zeros past its count." [dd k]
+  (let [nd (s/dec-count dd)]
+    (loop [i 0 acc (b/from-i64 0)]
+      (if (< i k)
+        (recur (inc i) (b/add (b/mul acc (b/from-i64 10)) (b/from-i64 (if (< i nd) (s/dec-digit dd i) 0))))
+        acc))))
+
+(defn bigint-of-f64 "CoreBigint's Float arm, f finite: its shortest decimal truncated toward zero." [f]
+  (let [dd (s/shortest-dec f) dp (s/dec-point dd)
+        m (if (> dp 0) (dec-big dd dp) (b/from-i64 0))]
+    (if (< f 0.0) (b/negate m) m)))
+
+(defn rat-of-f64 "CoreRationalize's Float arm, f finite: its shortest decimal, exact, simplified." [f]
+  (let [dd (s/shortest-dec f) nd (s/dec-count dd) dp (s/dec-point dd)
+        m (dec-big dd nd)
+        m (if (< f 0.0) (b/negate m) m)]
+    (if (>= dp nd)
+      (int-or-big (b/mul m (big-pow10 (- dp nd))))
+      (simplify (b/rat-make m (big-pow10 (- nd dp)))))))
+
+(defn rationalize-tower "CoreRationalize for a BigInt, Ratio or BigDecimal." [x]
+  (cond (bigint? x) (int-or-big x)
+        (ratio? x) x
+        :else (let [u (d/unscaled x) e (d/exponent x)]
+                (if (>= e 0)
+                  (int-or-big (b/mul u (big-pow10 e)))
+                  (simplify (b/rat-make u (big-pow10 (- 0 e))))))))

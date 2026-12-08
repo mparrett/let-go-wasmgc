@@ -23,7 +23,7 @@
 ;; the same type name, printed form, hash and =, but (compare (float 1) 1.0)
 ;; throws natively and is 0 here.
 (ns wasm.math
-  (:refer-clojure :exclude [float float? int? rem quot mod rand-int abs rand bigint bigdec round-bigdec numerator denominator])
+  (:refer-clojure :exclude [int float float? int? rationalize rem quot mod rand-int abs rand bigint bigdec round-bigdec numerator denominator])
   (:require [wasm.intrinsics :as wasm] [wasm.intrinsics :as arch]
             [wasm.seq :as sq]
             [wasm.str :as s]
@@ -289,14 +289,48 @@
 
 (defn- float-bad [x] (raise-str (s/str (s/value-string x) (lit (wasm/bytes-of-string " can't be coerced to float")))))
 
+(defn- float-of [x f]
+  (if (inf? f) (float-bad x)
+      (let [r (f32-round f)] (if (> (fabs r) 3.4028234663852886e38) (float-bad x) (s/box-float r)))))
 (defn ^{:twin "core/float"} float
   ([] (raise-arity 0))
-  ([x] (if (num-k? (sq/kind x))
-         (let [f (f64-of x)]
-           (if (inf? f) (float-bad x)
-               (let [r (f32-round f)] (if (> (fabs r) 3.4028234663852886e38) (float-bad x) (s/box-float r)))))
-         (float-bad x)))
+  ([x] (cond (num-k? (sq/kind x)) (float-of x (f64-of x))
+             (nt/tower? x) (float-of x (nt/to-f64 x))
+             :else (float-bad x)))
   ([x y] (raise-arity 2)))
+
+;; int (intf, lang.go:3067): an Int, Float, BigInt, Ratio or BigDecimal in
+;; int32 range, truncated; a Char its code, a Boolean 1 or 0. The message
+;; names the operand by %v: its String() (3000000000N, 7/2), an exception's
+;; Error().
+(defn- int-bad [x] (s/raise-val (wasm/bytes-of-string "") x (wasm/bytes-of-string " can't be coerced to int")))
+(defn- int-of-f [x f]
+  (cond (if (< f -2147483648.0) true (> f 2147483647.0)) (int-bad x)
+        (nan? f) (wasm/trap "lower-wasm: (int ##NaN) is platform-defined in Go (0 on arm64, MinInt64 on amd64); not reproduced")
+        :else (sq/box-int (wasm/f64-to-i64 f))))   ; truncates, as math.Trunc
+(defn- int-in-range [x v]                        ; v an Int, or a BigInt past i64
+  (if (= 1 (sq/kind v))
+    (let [n (sq/unbox-int v)] (if (if (< n -2147483648) true (> n 2147483647)) (int-bad x) v))
+    (int-bad x)))
+(defn ^{:twin "core/int"} int [x]
+  (let [k (sq/kind x)]
+    (cond (= k 1) (int-in-range x x)
+          (= k 22) (int-of-f x (s/unbox-float x))
+          (= k 19) (sq/box-int (s/char-val x))
+          (= k 15) (sq/box-int (wasm/get sq/Bool 0 x))
+          (nt/bigint? x) (int-in-range x (nt/int-or-big x))
+          (nt/tower? x) (int-of-f x (nt/to-f64 x))
+          :else (int-bad x))))
+
+;; rationalize (CoreRationalize, lang.go:8995): exact; a Float through its
+;; shortest decimal text, so (rationalize 0.1) is 1/10.
+(defn- rat-bad [x] (raise-str (s/str (lit (wasm/bytes-of-string "cannot rationalize ")) (tn x))))
+(defn ^{:twin "core/rationalize"} rationalize [x]
+  (let [k (sq/kind x)]
+    (cond (= k 1) x
+          (= k 22) (let [f (s/unbox-float x)] (if (= 0.0 (- f f)) (nt/rat-of-f64 f) (rat-bad x)))
+          (nt/tower? x) (nt/rationalize-tower x)
+          :else (rat-bad x))))
 
 (defn ^{:twin "core/float?"} float? ([] (raise-arity 0)) ([x] (sq/bool (= 22 (sq/kind x)))) ([x y] (raise-arity 2)))
 (defn ^{:twin "core/int?"} int? ([] (raise-arity 0)) ([x] (sq/bool (int-val? x))) ([x y] (raise-arity 2)))
@@ -325,7 +359,9 @@
 (defn ^{:twin "core/bigint"} bigint [x]
   (let [k (sq/kind x)]
     (cond (= k 1) (nt/from-int (sq/unbox-int x))
-          (= k 22) (nt/from-int (wasm/f64-to-i64 (s/unbox-float x)))
+          (= k 22) (let [f (s/unbox-float x)]                ; NaN and the infinities by String()
+                     (if (= 0.0 (- f f)) (nt/bigint-of-f64 f)
+                         (raise-str (s/str (lit (wasm/bytes-of-string "cannot coerce ")) (s/value-string x) (lit (wasm/bytes-of-string " to bigint"))))))
           (= k 17) (let [bs (s/str-bytes x) n (wasm/alen bs)]
                      (if (bigint-text? bs n)
                        (nt/parse-int-token bs 0 n)
