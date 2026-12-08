@@ -80,6 +80,8 @@
 ;;                          derived              rebuilt by the code below from the
 ;;                                               forms and the restored vars
 ;;   twins-by-value         native fn values     rebuilt from twins (natives are live)
+;;                                               natively; in the module from
+;;                                               :value-twins, by name (006904d)
 ;;   core-forms             core.lg (git show)   data (:core-forms)
 ;;   core-defns             + string.lg          data (:string-forms); rebuilt
 ;;   lw-ext namespace       lw_ext.lg loaded     fns: lower_wasm calls lw-ext/regex-*
@@ -603,9 +605,38 @@
 (def twins-by-value
   (if *in-wasm* {} (into {} (for [[nv rv] twins] [@nv rv]))))
 
+;; git-issue:006904d: the module cannot compare values, so the writer
+;; records each native var that twins-by-value would find but twins does
+;; not (string/trim shares core trim's NativeFn) by name, as
+;; ["string/trim" wasm.str trim], and a restore in the module looks the
+;; var's name up there. No destructuring, for, some->> or #() below: each
+;; takes a gensym when this file loads, which shifts every program's local
+;; numbering (lower_wasm.lg, block-arg-leaves).
+(defn- var-name-key [v]
+  (let [m (meta v)] (if (:ns m) (if (:name m) (str (ns-name (:ns m)) "/" (:name m)) nil) nil)))
+
+(defn- value-twin-row [v]
+  (if (if (var? v) (if (contains? twins v) false (not (contains? extra-twins v))) false)
+    (let [x (try @v (catch e nil))
+          rv (if (some? x) (get twins-by-value x) nil)
+          k (if rv (var-name-key v) nil)]
+      (if k [k (ns-name (:ns (meta rv))) (:name (meta rv))] nil))
+    nil))
+
+(defn- value-twin-rows []
+  (vec (sort (reduce (fn [acc n] (reduce (fn [a e] (let [r (value-twin-row (val e))] (if r (conj a r) a)))
+                                         acc (ns-publics n)))
+                     [] (all-ns)))))
+
+(def value-twins-by-name
+  (if (if *in-wasm* snapshot false)
+    (reduce (fn [m r] (assoc m (nth r 0) (ns-var (nth r 1) (nth r 2)))) {} (:value-twins snapshot))
+    nil))
+
 (defn- twin-of* [v]
-  (or (get twins v) (get extra-twins v)
-      (when (var? v) (let [x (try @v (catch e nil))] (when (some? x) (get twins-by-value x))))))
+  (let [t (or (get twins v) (get extra-twins v)
+              (when (var? v) (let [x (try @v (catch e nil))] (when (some? x) (get twins-by-value x)))))]
+    (if t t (if value-twins-by-name (let [k (var-name-key v)] (if k (get value-twins-by-name k) nil)) nil))))
 
 ;; ---------------------------------------------------------------------------
 ;; let-go's core fns written in lg (mapv, into, filter, ...): no runtime twin
@@ -1029,6 +1060,7 @@
                 :string-forms (embedded-forms "string.lg" 'string)
                 :ext-forms (read-forms ext-path)
                 :lg-defined (vec (sort (map (fn [d] (str (:ns d) "/" (:name d))) (vals core-defns))))
+                :value-twins (value-twin-rows)
                 :nss (vec (map (fn [n] (ns-entry fresh n)) nss))}
           text (with-out-str (emit-snap snap))
           back (snap-decode (read-string text))
