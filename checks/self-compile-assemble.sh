@@ -6,11 +6,15 @@
 # the text to env.assemble; src/run.mjs parses it with wasm-tools, writes the
 # binary to LW_ASSEMBLE_OUT and the text beside it (<out>.wat).
 #
-# Oracle: wasm-tools parse of that saved text must give the saved binary
-# byte for byte (MATCH; exit 0 iff it does). Also reported, not gating: the
-# carried compiler's text against the native driver's for the same program
-# and options (`driver.lg --no-rtlib`, same LW_* settings); a difference is
-# a finding about the carried backend, not a failure of the seam.
+# Oracle, for each fixture: wasm-tools parse of that saved text gives the
+# saved binary byte for byte, and the carried compiler's text equals the
+# native driver's for the same program and options (`driver.lg --no-rtlib`,
+# same LW_* settings), run as the renamed copy the module carries, since
+# the backend's own namespaces name some of the functions it emits. The
+# fixtures are ref.lg, os-args.lg and fib.clj
+# (git-issue:9e3d609: os-args.lg reaches let-go.lang.bignum, where typeinfer
+# reads var names, and ref.lg alone missed a difference there).
+# MATCH, exit 0, iff every fixture passes both.
 #
 # Builds as self-compile.sh does (LW_HOST_FS=1, the D209 snapshot written
 # from the copy and restored in the module only, LW_LETGO_CORE and let-go's
@@ -19,6 +23,7 @@
 # run builds its own runtime library cold. --no-rtlib for ref.lg: the rtlib
 # key hashes the lg binary through os/sh, which the module cannot run, so a
 # carried compile would miss the cache and its rebuild would need spit.
+# LW_SC_FIXTURES overrides the list (space-separated paths).
 #
 # Prints the fixture's lines (the compile's "Elapsed time", the text's length
 # and hex32, the binary's length), the module size and the build and run
@@ -28,39 +33,52 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 . "$root/checks/env.sh"
 export LG
 prog=$root/checks/fixtures/self-compile-assemble/main.lg
-ref=$root/corpus/scalar/ref.lg
+fixtures="${LW_SC_FIXTURES:-$root/corpus/scalar/ref.lg $root/corpus/scalar/os-args.lg $root/corpus/scalar/fib.clj}"
 t=$(mktemp -d); trap '[ -n "${KEEP:-}" ] && echo "kept $t" >&2 || rm -rf "$t"' EXIT
 # the module build is shared with self-compiled-run.sh (P12.5)
 . "$root/checks/self-compile-module.sh"
 sc_setup || exit 1
-if ! "$LG" -source-paths "$root/src" "$root/src/driver.lg" --no-rtlib "$ref" "$t/native.wat" >"$t/native.log" 2>&1; then
-  echo "native compile of ref.lg failed:"; tail -5 "$t/native.log"; exit 1
-fi
 sc_build "$prog" || { echo "MISMATCH self-compile-assemble: the module did not build"; exit 1; }
 echo "module built (${size} bytes; ${build}s)"
-start=$(date +%s)
-LW_RT_SNAPSHOT=$t/rt-snapshot.edn LW_ASSEMBLE_IN=$ref LW_ASSEMBLE_OUT=$t/ref.wasm \
-  node "$root/src/run.mjs" "$t/m.wasm" "$prog" >"$t/module.txt" 2>"$t/module.err"
-rc=$?
-run=$(( $(date +%s) - start ))
-sed 's/^/  module: /' "$t/module.txt"
-if [ $rc -ne 0 ]; then
-  echo "MISMATCH self-compile-assemble: the module exited $rc (${run}s):"
-  grep -v '^\s*at ' "$t/module.err" | grep -v '^\s*$' | head -8; exit 1
-fi
-if [ ! -f "$t/ref.wasm" ] || [ ! -f "$t/ref.wasm.wat" ]; then
-  echo "MISMATCH self-compile-assemble: the host kept no binary or text"; exit 1
-fi
-if cmp -s "$t/ref.wasm.wat" "$t/native.wat"; then
-  echo "carried WAT for ref.lg is native's byte for byte ($(wc -c <"$t/native.wat" | tr -d ' ') bytes)"
+fail=0
+for ref in $fixtures; do
+  b=$(basename "$ref")
+  # the renamed copy, run natively: the module's own names (lwx.lw-ext/double-v)
+  # are part of the text it emits
+  # (lwx.driver does not start a compile on load, so -main is called here)
+  if ! "$LG" -source-paths "$lib" -e "(require 'lwx.driver) (lwx.driver/-main \"--no-rtlib\" \"$ref\" \"$t/$b.native.wat\")" >"$t/$b.native.log" 2>&1 ||
+     [ ! -s "$t/$b.native.wat" ]; then
+    echo "MISMATCH $b: the native compile failed:"; tail -5 "$t/$b.native.log"; fail=1; continue
+  fi
+  start=$(date +%s)
+  LW_RT_SNAPSHOT=$t/rt-snapshot.edn LW_ASSEMBLE_IN=$ref LW_ASSEMBLE_OUT=$t/$b.wasm \
+    node "$root/src/run.mjs" "$t/m.wasm" "$prog" >"$t/$b.module.txt" 2>"$t/$b.module.err"
+  rc=$?
+  run=$(( $(date +%s) - start ))
+  sed "s/^/  $b module: /" "$t/$b.module.txt"
+  if [ $rc -ne 0 ]; then
+    echo "MISMATCH $b: the module exited $rc (${run}s):"
+    grep -v '^\s*at ' "$t/$b.module.err" | grep -v '^\s*$' | head -8; fail=1; continue
+  fi
+  if [ ! -f "$t/$b.wasm" ] || [ ! -f "$t/$b.wasm.wat" ]; then
+    echo "MISMATCH $b: the host kept no binary or text"; fail=1; continue
+  fi
+  if ! cmp -s "$t/$b.wasm.wat" "$t/$b.native.wat"; then
+    echo "MISMATCH $b: the carried WAT differs from native's:"
+    diff "$t/$b.native.wat" "$t/$b.wasm.wat" | head -12; fail=1; continue
+  fi
+  if ! wasm-tools parse "$t/$b.wasm.wat" -o "$t/$b.oracle.wasm"; then
+    echo "MISMATCH $b: wasm-tools cannot parse the saved text"; fail=1; continue
+  fi
+  bin=$(wc -c <"$t/$b.wasm" | tr -d ' ')
+  if cmp -s "$t/$b.wasm" "$t/$b.oracle.wasm" && grep -qx "binary $bin" "$t/$b.module.txt"; then
+    echo "ok $b: carried WAT is native's ($(wc -c <"$t/$b.native.wat" | tr -d ' ') bytes), binary ${bin} bytes = wasm-tools' (run ${run}s)"
+  else
+    echo "MISMATCH $b: the kept binary ($bin bytes) is not wasm-tools' for the same text ($(wc -c <"$t/$b.oracle.wasm" | tr -d ' ') bytes) or the module saw another length"; fail=1
+  fi
+done
+if [ $fail -eq 0 ]; then
+  echo "MATCH self-compile-assemble ($(echo $fixtures | wc -w | tr -d ' ') fixtures; module ${size} bytes; build ${build}s)"
 else
-  echo "carried WAT for ref.lg DIFFERS from native's (a finding, not this row's verdict):"
-  diff "$t/native.wat" "$t/ref.wasm.wat" | head -12
-fi
-wasm-tools parse "$t/ref.wasm.wat" -o "$t/oracle.wasm" || { echo "MISMATCH self-compile-assemble: wasm-tools cannot parse the saved text"; exit 1; }
-bin=$(wc -c <"$t/ref.wasm" | tr -d ' ')
-if cmp -s "$t/ref.wasm" "$t/oracle.wasm" && grep -qx "binary $bin" "$t/module.txt"; then
-  echo "MATCH self-compile-assemble (binary ${bin} bytes = wasm-tools'; module ${size} bytes; build ${build}s, run ${run}s)"
-else
-  echo "MISMATCH self-compile-assemble: the kept binary ($bin bytes) is not wasm-tools' for the same text ($(wc -c <"$t/oracle.wasm" | tr -d ' ') bytes) or the module saw another length"; exit 1
+  exit 1
 fi

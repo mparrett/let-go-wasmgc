@@ -646,16 +646,35 @@
 (defn keyword? [x] (sq/bool (= 20 (named-k x))))
 (defn symbol? [x] (sq/bool (if (= 21 (named-k x)) (= 0 (standin x)) false))) ; P5.9: not a Regex/Var stand-in
 (defn fn? [x] (sq/bool (= 16 (sq/kind x))))
-;; P10.6: (symbol x) of a var stand-in is the Var's symbol ns/name (the
-;; stand-in's text without its #' prefix: native's prints the namespace as
-;; clojure.core where the stand-in says core, D122), as native gives (the IR
-;; passes name a :load-var's var so); of a meta'd symbol it is itself.
-;; str.lg's twin handles the plain kinds and cannot see MetaNamed; this
-;; one, claimed later in the load order, wins.
+;; P10.6: (symbol x) of a var stand-in is the Var's symbol ns/name: the
+;; stand-in's text without its #' prefix, its namespace under the external
+;; name native gives (externalNSName, lang.go:359: the stand-in says core,
+;; the symbol clojure.core, D122). The IR passes name a :load-var's var so:
+;; typeinfer's clojure.core rules (alength is an Int) key on it
+;; (git-issue:9e3d609). Of a meta'd symbol it is itself. str.lg's twin
+;; handles the plain kinds and cannot see MetaNamed; this one, claimed later
+;; in the load order, wins.
+(defn- external-ns [b]                                    ; nsAliases (lang.go:339), read backwards
+  (let [is? (fn [t] (sq/bytes-eq? b (wasm/bytes-of-string t)))]
+    (cond (is? "core") (wasm/bytes-of-string "clojure.core")
+          (is? "test") (wasm/bytes-of-string "clojure.test")
+          (is? "string") (wasm/bytes-of-string "clojure.string")
+          (is? "set") (wasm/bytes-of-string "clojure.set")
+          (is? "walk") (wasm/bytes-of-string "clojure.walk")
+          (is? "edn") (wasm/bytes-of-string "clojure.edn")
+          (is? "zip") (wasm/bytes-of-string "clojure.zip")
+          (is? "data") (wasm/bytes-of-string "clojure.data")
+          (is? "test.tap") (wasm/bytes-of-string "clojure.test.tap")
+          :else b)))
 (defn- var-bare-symbol [x]
-  (let [b (s/str-bytes (var-key x)) n (- (wasm/alen b) 2) out (wasm/bytes-new n)]
-    (wasm/array-copy wasm/Bytes out 0 b 2 n)
-    (s/sym-of-bytes out)))
+  (let [y (wasm/get MetaNamed 0 x) q (wasm/get sq/Sym 0 y)]
+    (if (wasm/null? q)
+      (let [b (s/str-bytes (var-key x)) n (- (wasm/alen b) 2) out (wasm/bytes-new n)]
+        (wasm/array-copy wasm/Bytes out 0 b 2 n)
+        (s/sym-of-bytes out))
+      (let [n (- (wasm/alen q) 2) ns (wasm/bytes-new n)]   ; q is "#'ns"
+        (wasm/array-copy wasm/Bytes ns 0 q 2 n)
+        (s/sym-of-bytes (sq/bytes-cat (sq/bytes-cat (external-ns ns) (wasm/bytes-of-string "/")) (wasm/get sq/Sym 1 y)))))))
 (defn ^{:twin "core/symbol"} symbol*
   ([x] (if (= 36 (ckind x))
          (cond (= 2 (standin x)) (var-bare-symbol x)
