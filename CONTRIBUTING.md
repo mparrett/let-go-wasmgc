@@ -3,7 +3,7 @@
 Issues and pull requests are welcome. This page is for building and
 changing the backends: what to install, how to run things, how a change is
 checked, and how this repository is published. [README.md](README.md) is
-the overview, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) the map of the
+the overview, [docs/STATUS.md](docs/STATUS.md) what works today, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) the map of the
 code, [docs/READING-GUIDE.md](docs/READING-GUIDE.md) a guided walk through
 it, and [docs/WORKFLOW.md](docs/WORKFLOW.md) how work moves through the
 issue board.
@@ -258,7 +258,7 @@ Gate history:
   2026-10-09 (D212). Since then every pull request is held to the rows it
   touches; the GC byte guard (`checks/gc-byte-identity.sh`, P8.0) is
   advisory since D228, and the oracle rows decide. The test counts
-  in README.md's "What works" were re-measured on 2026-10-20.
+  in docs/STATUS.md's "What works" were re-measured on 2026-10-20.
 
 ## How this repository is maintained
 
