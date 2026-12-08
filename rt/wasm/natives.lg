@@ -405,7 +405,13 @@
                    (lookup "let-go.core" nm)
                    ;; P10.6: core's names-only table entry (driver.lg
                    ;; core-names-entry, under LW_PROGRAM_TABLE=1)
-                   (lookup "core" nm)))
+                   (lookup "core" nm)
+                   ;; what core refers from another namespace, as every
+                   ;; namespace natively sees it: bigint? and array? are
+                   ;; let-go.types' (git-issue:006904d F-g; driver.lg's
+                   ;; names-entry records them as core's :refers)
+                   (when-let [r (get-in t [:program "core" :refers nm])]
+                     (lookup r nm))))
              (let [cur (:cur t)
                    al (or (get-in t [:aliases cur q]) (get-in t [:program cur :aliases q]))
                    nsn (or al (canon q))

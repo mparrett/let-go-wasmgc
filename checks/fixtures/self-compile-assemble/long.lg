@@ -1,0 +1,5 @@
+;; git-issue:006904d F-g: core/long's twin is lw-ext/long-v, whose body
+;; names bigint?, a let-go.types var core refers; the carried compiler
+;; resolved it only after the module's resolve learned core's refers
+(defn f [x] (long x))
+(println (f 3.7) (f 5) (f 2.5M))
