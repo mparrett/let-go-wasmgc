@@ -1,0 +1,24 @@
+id: 301141d
+v: 2
+title: resolve of a program's own defn returns its var in a compiled program, as native does
+status: open
+priority: medium
+created: 2026-12-09T22:16:10Z
+updated: 2026-12-09T22:16:10Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: A compiled program that calls (resolve (quote f)) for its own defn f gets nil back on the backend; native returns the var #'user/f. Found while testing the D52 var-callee fix (fixture uses ns-interns, which works). Reproduces at main 54b0d03 with lg da4e1b01.
+ 
+ Repro:
+ (defn sum2 [a b] (+ a b))
+ (let [r2 (resolve (quote sum2))] (println (var? r2)) (println (r2 1 2)))
+ Native: true, 3. Backend: false, then TypeError: nil is not a function.
+ 
+ Facts that close it
+ F1 (var? (resolve (quote sum2))) prints true in a compiled program: checks/wasm-run.sh on the repro, stdout line 1.
+ F2 ((resolve (quote sum2)) 1 2) prints 3: same run, line 2.
+ F3 the repro is a fixture under corpus/review5/fix-rt and MATCHes: checks/run-corpus.sh corpus/review5/fix-rt, exit 0.
+ F4 programs that never call resolve compile byte-identical: P8.0.
+ 
+ Open question: whether resolve on a program var should root the var (rooting rule D207) or raise a named limit like var-value's stand-in path.
