@@ -60,7 +60,7 @@ def twins(d):
 # the GC lane's own mechanisms, which the llvm lane does another way
 lane_own = {
     # the in-module compiler: let-go's IR builder run as a program on WasmGC
-    'core/-copy-form-source!', 'ir/form-source-info', 'ir/new-consts', 'ir/new-named-source-info',
+    'core/-copy-form-source!', 'core/apply-def-meta!', 'ir/form-source-info', 'ir/new-consts', 'ir/new-named-source-info',
     'ir/op-cheap-load?', 'ir/op-infer-facet?', 'ir/op-kws', 'ir/op-lower-facet?', 'ir/op-terminator?',
     # types and protocols built at run time; llvm lowers them statically
     'core/defprotocol*', 'core/extend-type*', 'core/make-deftype', 'core/make-deftype-instance',
