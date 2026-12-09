@@ -1,0 +1,27 @@
+id: 5a6b05c
+v: 2
+title: Proposed: go blocks and channels on WasmGC run through JSPI, cooperative only for 1.0, over a spawn!/park! seam M4 can share
+status: open
+priority: medium
+created: 2026-12-09T12:52:13Z
+updated: 2026-12-09T12:52:13Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: R6 asks how `go`, channels and `future` are supported (D162: neither target has them; `future` runs its body at the call). A survey of the options as of 2026-12-09:
+ 
+ - JSPI: Phase 5, unflagged in Chrome/Edge 137+, Firefox 153+ and Safari 27; not in wasmtime. Works with GC modules, and the host already uses it for sleep, timeout and blocking takes.
+ - Asyncify fails on GC modules. Stack switching is Phase 3 and off by default in V8. Workers cannot share GC objects (shared-everything threads is Phase 1). A CPS transform taxes every program. IOC state machines park only inside the go body, where native's go is a goroutine that parks at any depth.
+ 
+ Proposal:
+ 1. Each go block is its own `WebAssembly.promising` entry; blocking channel ops park through a `Suspending` import. A program that never parks pays nothing.
+ 2. Cooperative only on WasmGC for 1.0: a block yields when it parks. Preemption is not a 1.0 requirement here.
+ 3. go is a named refusal on wasmtime.
+ 4. The channel runtime is written once in lg over two primitives, `spawn!` and `park!`. WasmGC implements them with JSPI; M4 (50272ef) could implement them with its green threads on llvm, sharing the channel code and the acceptance rows.
+ 5. The dynamic-binding stacks are globals on WasmGC, so each park saves and restores them.
+ 
+ Question for the llvm side: does M4 take the spawn!/park! seam, or does it want a different shape?
+ 
+ Facts that close it
+ F1 the llvm owner has answered the seam question: a comment on this issue.
+ F2 a D-entry records the decision and names this issue: grep the issue id in DECISIONS.md.
