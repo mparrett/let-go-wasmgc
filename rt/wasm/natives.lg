@@ -346,10 +346,12 @@
   ([x] (let [nm (ns-arg "ns-refers: " x)
              t (table)
              refs (merge (get-in t [:program "core" :refers]) (get-in t [:program nm :refers]) (get-in t [:refers nm]))]
-         (into {} (for [[k tn] refs
-                        :let [v (find-var (symbol (str tn) (str k)))]
-                        :when v]
-                    [(symbol (str k)) v]))))
+         ;; reduce, not for: a for takes gensyms at load and renumbers every
+         ;; later function's locals in each program (P8.0)
+         (reduce (fn [acc e]
+                   (let [k (str (key e)) v (find-var (symbol (str (val e)) k))]
+                     (if v (assoc acc (symbol k) v) acc)))
+                 {} refs)))
   ([x y & more] (raise-arity (+ 2 (count more)))))
 
 (defn ^{:twin "core/the-ns"} the-ns                       ; CoreTheNs (lang.go:7708)
