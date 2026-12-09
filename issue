@@ -1,0 +1,14 @@
+id: 5477a67
+v: 2
+title: checks/lane5.sh builds the stock lane safely when two rows miss its cache at once
+status: open
+priority: medium
+created: 2026-12-09T06:01:25Z
+updated: 2026-12-09T06:01:25Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: Two rows that run checks/lane5.sh under LW_GATE_J>1 (P4.2 and P4.4) and both miss the stock-lane cache build into the same $stock.tmp directory: each starts with rm -rf "$stock.tmp", so one removes the other's output and its inject-shell.sh step fails with "mv: rename .../index.html.tmp ... No such file or directory". The cache is warm on main, so the race shows on a let-go pin move, which changes the cache key (seen 2026-12-09 at pin 3aed52b4, gate phase 4, LW_GATE_J=2).
+ 
+ Facts that close it
+ F1 two concurrent cold builds both succeed: two lane5.sh runs started together with LW_LANE5_CACHE pointing at one empty directory both exit 0 (a per-process tmp dir renamed into place, or a lock around the build).
