@@ -3020,6 +3020,17 @@
 
 (defn wexpr [s] {:wat s})
 
+;; $rt_invoke_ifn has four argument slots, so past four a var callee (an
+;; ns-interns lookup, (apply #'f ...)) would reach wasm.core/invoke-args short
+;; of its arguments: a var re-dispatches on its value with all of them. Up to
+;; four, invoke-args already derefs a var itself.
+(defn- var-past-max [n call]
+  (if (and *rt* (> n max-arity))
+    (str "(if (i64.eq (call $rt_unbox_int (call $wasm.core/standin#1__box (local.get $f))) (i64.const 2))
+      (then " call "))
+    ")
+    ""))
+
 (defn fn-runtime []
   (let [throw-msg (fn [m cm] (str "(throw $lgex (struct.new $Err (i32.const 1) " m " " cm " (ref.null none) (ref.null none)))"))
         name (wexpr "(ref.as_non_null (local.get $name))")
@@ -3106,7 +3117,7 @@
                    (apply str (map #(str " (param $a" % " (ref null eq))") (range n)))
                    " (result (ref null eq)) (local $fn (ref null $Fn))
   (if (i32.eqz (ref.test (ref $Fn) (local.get $f)))
-    (then (return_call $rt_invoke_ifn (local.get $f) (i32.const " n ")"
+    (then " (var-past-max n (str "(return_call $rt_invoke" n " (call $wasm.core/var-value#1__box (local.get $f))" args ")")) "(return_call $rt_invoke_ifn (local.get $f) (i32.const " n ")"
                    (apply str (map #(str " (local.get $a" % ")") (range (min n max-arity))))
                    (apply str (repeat (- max-arity (min n max-arity)) " (ref.null none)")) ")))
   (local.set $fn (ref.cast (ref $Fn) (local.get $f)))\n"
@@ -3167,7 +3178,7 @@
     (then (return_call $rt_invoke" n " (local.get $f)"
                               (apply str (map #(str " (call $wasm.pvec/vnth#2__box (local.get $v) (ref.i31 (i32.const " % ")))") (range n))) ")))\n")))
             "  (if (i32.eqz (ref.test (ref $Fn) (local.get $f)))
-    (then (return_call $rt_invoke_ifn (local.get $f) (local.get $n)"
+    (then " (var-past-max (inc max-arity) "(return_call $rt_apply_vec (call $wasm.core/var-value#1__box (local.get $f)) (local.get $v))") "(return_call $rt_invoke_ifn (local.get $f) (local.get $n)"
             (apply str (map #(str " (call $wasm.pvec/vnth#2__box (local.get $v) (ref.i31 (i32.const " % ")))") (range max-arity)))
             ")))
   (if (ref.test (ref $MetaEnv) (struct.get $Fn 3 (ref.cast (ref $Fn) (local.get $f))))
