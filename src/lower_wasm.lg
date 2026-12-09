@@ -915,7 +915,10 @@
   (when-let [v (:var ent)]
     (or (get seq-variant-table v)
         (let [sv (lw-rt/ns-var (symbol (namespace (var-sym v))) (symbol (str (name (var-sym v)) "-seq")))
-              shape (when (and sv (not (:private (meta sv)))) (lw-rt/source-arity-shape sv))
+              ;; private by its var or by its source: in the backend carried
+              ;; as a module a core var has no :private meta (git-issue:006904d F-j)
+              shape (when (and sv (not (:private (meta sv))))
+                      (when-not (lw-rt/source-private? sv) (lw-rt/source-arity-shape sv)))
               k (when shape (first shape))]
           (when (and k (= 1 (count shape)) (<= 1 k))
             [sv (dec k) []])))))

@@ -692,7 +692,7 @@
   (into {} (for [raw forms
                  :let [form (embedded-fn-form raw)]
                  :when form
-                 :let [[nm _] (strip-meta-name (second form))
+                 :let [[nm nm-meta] (strip-meta-name (second form))
                        ;; the module has no string entry in its program table
                        v (or (ns-var ns-sym nm) (when *in-wasm* (find-var (symbol (str ns-sym) (str nm)))))
                        ars (arities (drop 2 form))]
@@ -700,7 +700,10 @@
                             (if (and snapshot-lg-defined (#{'core 'string} ns-sym))
                               (contains? snapshot-lg-defined (str ns-sym "/" nm))
                               (lg-defined? v ns-sym)))]
-             [v {:var v :ns ns-sym :name nm :arities ars :core-lg true}])))
+             ;; :private from the source, as the module's program table
+             ;; carries no var meta (D161) and the var alone says public there
+             [v {:var v :ns ns-sym :name nm :arities ars :core-lg true
+                 :private (if (= 'defn- (first form)) true (if (map? nm-meta) (boolean (:private nm-meta)) false))}])))
 
 (def core-defns
   ;; var -> {:var :ns 'core :name :arities [...]}; P3.2: let-go's embedded
@@ -919,6 +922,7 @@
   (let [d (source-defn v)] (when d {:core-lg (boolean (:core-lg d)) :lib (boolean (:lib d))})))
 (lc/defquestion source-arity-shape [v] [:arity-shape v]
   (let [d (source-defn v)] (when d (mapv (fn [a] (count (first a))) (:arities d)))))
+(lc/defquestion source-private? [v] [:source-private v] (boolean (:private (source-defn v))))
 (lc/defquestion stdlib-defn? [v] [:stdlib-defn v] (some? (stdlib-defn v)))
 (lc/defquestion core-defn? [v] [:core-defn v] (contains? core-defns v))
 (lc/defquestion global-def? [v] [:global-def v] (contains? global-by-var v))

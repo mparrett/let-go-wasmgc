@@ -12,13 +12,14 @@
 # same LW_* settings), run as the renamed copy the module carries, since
 # the backend's own namespaces name some of the functions it emits. The
 # fixtures are ref.lg, os-args.lg, fib.clj, with-out-str.lg, string-twins.lg,
-# long.lg and regex.lg
+# long.lg, regex.lg and cycle.lg
 # (git-issue:9e3d609: os-args.lg reaches let-go.lang.bignum, where typeinfer
 # reads var names, and ref.lg alone missed a difference there; git-issue:006904d:
 # with-out-str.lg reaches lw-ext's intrinsics through the program table,
 # string-twins.lg natives whose twin is found by value, long.lg a twin whose
-# body names a var core refers from let-go.types, and regex.lg regex
-# literals, which are constants built from lw-ext's stand-ins).
+# body names a var core refers from let-go.types, regex.lg regex literals,
+# which are constants built from lw-ext's stand-ins, and cycle.lg a core fn
+# as a value whose -seq helper is private).
 # MATCH, exit 0, iff every fixture passes both.
 #
 # Builds as self-compile.sh does (LW_HOST_FS=1, the D209 snapshot written
@@ -38,7 +39,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 . "$root/checks/env.sh"
 export LG
 prog=$root/checks/fixtures/self-compile-assemble/main.lg
-fixtures="${LW_SC_FIXTURES:-$root/corpus/scalar/ref.lg $root/corpus/scalar/os-args.lg $root/corpus/scalar/fib.clj $root/checks/fixtures/self-compile-assemble/with-out-str.lg $root/checks/fixtures/self-compile-assemble/string-twins.lg $root/checks/fixtures/self-compile-assemble/long.lg $root/checks/fixtures/self-compile-assemble/regex.lg}"
+fixtures="${LW_SC_FIXTURES:-$root/corpus/scalar/ref.lg $root/corpus/scalar/os-args.lg $root/corpus/scalar/fib.clj $root/checks/fixtures/self-compile-assemble/with-out-str.lg $root/checks/fixtures/self-compile-assemble/string-twins.lg $root/checks/fixtures/self-compile-assemble/long.lg $root/checks/fixtures/self-compile-assemble/regex.lg $root/checks/fixtures/self-compile-assemble/cycle.lg}"
 t=$(mktemp -d); trap '[ -n "${KEEP:-}" ] && echo "kept $t" >&2 || rm -rf "$t"' EXIT
 # the module build is shared with self-compiled-run.sh (P12.5)
 . "$root/checks/self-compile-module.sh"
