@@ -3025,6 +3025,7 @@
 ;; of its arguments: a var re-dispatches on its value with all of them. Up to
 ;; four, invoke-args already derefs a var itself.
 (defn- var-past-max [n call]
+  ;; 2 is wasm.core/standin's code for a Var (rt/wasm/core.lg)
   (if (and *rt* (> n max-arity))
     (str "(if (i64.eq (call $rt_unbox_int (call $wasm.core/standin#1__box (local.get $f))) (i64.const 2))
       (then " call "))
