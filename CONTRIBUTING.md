@@ -17,20 +17,20 @@ repository is cloned beside those checkouts; otherwise set `LW_ROOT`, or
 override the individual paths (`LG`, `LETGO`, `XSOFY`, `LEGMACS`).
 
 - **Go 1.25 or newer** for the linear runner (2026-10-03).
-- **Native lg built from let-go commit da4e1b01**, at
-  `$LW_ROOT/lg-bin/lg-da4e1b0162` or wherever `LG` points. The driver runs
+- **Native lg built from let-go commit 659bf1c0**, at
+  `$LW_ROOT/lg-bin/lg-659bf1c000` or wherever `LG` points. The driver runs
   under this lg and uses let-go's IR passes from it. From `$LW_ROOT`, with
   Go 1.27 or newer (let-go's `go.mod` at the pin; with the default
   `GOTOOLCHAIN=auto`, an older Go downloads it):
 
   ```sh
   git clone https://github.com/nooga/let-go let-go
-  git -C let-go worktree add --detach ../lg-build da4e1b01
+  git -C let-go worktree add --detach ../lg-build 659bf1c0
   make -C lg-build build
-  mkdir -p lg-bin && cp lg-build/bin/lg lg-bin/lg-da4e1b0162
+  mkdir -p lg-bin && cp lg-build/bin/lg lg-bin/lg-659bf1c000
   ```
 - **A let-go git checkout** (`$LETGO`, default `$LW_ROOT/let-go`) that
-  contains commit da4e1b01: `src/lw_rt.lg` reads let-go's `pkg/rt/core/*.lg`
+  contains commit 659bf1c0: `src/lw_rt.lg` reads let-go's `pkg/rt/core/*.lg`
   at that commit with `git show`, and fails with a message naming the path
   when it cannot.
 - **wasm-tools** on `PATH` (WAT to binary).
