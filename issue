@@ -1,0 +1,11 @@
+id: 0e28fdc
+v: 2
+title: workflow.mk start reads local issue notes without merging origin's, so the in-flight list can show stale statuses
+status: open
+priority: medium
+created: 2026-12-10T17:02:07Z
+updated: 2026-12-10T17:02:07Z
+author: Norman Nunley, Jr
+assignee: Norman Nunley, Jr
+hash_source: content
+description: start runs hooks, fetch-config and state.sh inflight. fetch-config checks only the evidence refspec; origin's issue notes are fetched to refs/issue-remotes/origin/issue-* but nothing merges them into the local refs/notes/issue-* that git issue and state.sh read. On 2026-12-10 start listed seven of the other owner's issues as in_progress that had been closed or blocked since 2026-12-04..07; a fetch of refs/notes/* corrected them. Fix: start syncs origin's issue notes (git-issue's own sync, fast-forward only, reporting divergence) before inflight. Closes when start after a remote status change shows the remote status.
