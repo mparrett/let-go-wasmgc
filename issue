@@ -17,3 +17,24 @@ description: rt/llvm's drift from rt/wasm is intentional (no wasm-specific intri
 [2026-10-18T00:31:44Z] Matt Parrett: Position after the 2026-10-17 sync, in the PR #25 thread (issuecomment-6243751678): the harness is the minimum extraction; rt/let-go/lang/ (bignum.lg on llvm-poly) is the first target-neutral layer; leaves stay arch, host, eval_host. Asked for a PR of rt/let-go/lang/ plus the jank harness changes from llvm-poly to main ahead of the rest, and a tower-wiring split by target (wasm side here, llvm side there). D218+ and P13.x stay reserved.
 [2026-10-25T02:00:11Z] Matt Parrett: Starting the wasm half of the tower wiring as git-issue:4d19ae0 (BigInt and Ratio as GC runtime values through let-go.lang.bignum). One question there before its first PR: should the promotion table (numbers.go's Int/BigInt/Float dispatch) live once in rt/let-go/lang over the arch surface, so the llvm lane compiles the same file, or does each runtime keep its own? Default here is the shared file; name any surface the llvm side needs shaped differently.
 [2026-10-25T06:05:00Z] Matt Parrett: The promotion table and a placement recommendation are now a comment on 4d19ae0: arithmetic in the shared library (it already has most of it), dispatch written per target, with a one-file let-go.lang.tower over six arch functions as the fallback. The question there is which of the two you want.
+[2026-12-10T16:22:47Z] Norman Nunley, Jr: I'm starting the extraction and need your call on the namespace scheme before the first real PR.
+ 
+ Measured on main (normalized for ns names and wasm's two aliases): lang, eval_native and pvec are identical across rt/wasm and rt/llvm; phs, phm and xxhash differ by 3 to 10 lines, eval and seq by 20 to 30; core, natives, math, poly and reader by 200 to 970. The two intrinsics files share 54 public names; wasm has 5 more, llvm 17.
+ 
+ A shared file can't stay in `wasm.*` or `llvm.*`: lang.lg requires core, seq, str and pvec, so one copy can't name `wasm.core` on one target and `llvm.core` on the other.
+ 
+ I tried the obvious fix on a throwaway branch: every runtime namespace becomes `let-go.rt.<name>` on both targets, both intrinsics files declare `let-go.arch`, and lang.lg moves to a shared directory that each target's README table names in place. Both targets still compile and run (P2.1, P13.1 pass). The native rows fail (P2.9, P13.7): with `-source-paths rt`, native lg resolves `let-go.arch` by path to rt/let-go/arch.lg, which doesn't exist. P3.1 and P13.11 fail because the twin scan reads only the target directory.
+ 
+ The options as I see them:
+ 
+ - A: neutral namespaces, flat directories (rt/shared/lang.lg, rt/wasm/core.lg). The native test runner loads the runtime from the README tables, as src/lw_rt.lg does for the compiler, instead of by `require`; the twin scan reads the same tables.
+ - A2: neutral namespaces, directories that follow them (rt/wasm/let-go/rt/core.lg, rt/shared/let-go/rt/lang.lg), each target a source root. Plain `require` works; every path gets two redundant levels.
+ - B: no rename; the loader rewrites a placeholder prefix to `wasm.` or `llvm.` at load. A file's ns on disk is not the ns it runs in.
+ 
+ I prefer A: one loading rule for the compiler, native tests and twin scans, and paths that read cleanly.
+ 
+ Questions:
+ 1. A, A2 or B?
+ 2. Are arch, host and eval_host still the leaves that stay per target?
+ 3. D214 fixes rt/llvm's `llvm.*` namespaces and says it does not track rt/wasm. Should the decision for this (D244) supersede D214 where they differ?
+ 4. Does rule 2 of git-issue:bee17be apply to these PRs? Until it's settled, I'll ask you to review each one before merge.
