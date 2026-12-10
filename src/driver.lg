@@ -1366,11 +1366,7 @@
         rooted (filter rooted? all-names)
         ns-obj (the-ns ns-sym)
         aliases (into {} (sort (for [[a n] (ns-aliases ns-obj)] [(str a) (str (ns-name n))])))
-        ;; In a module (the backend carried, P12.5) ns-refers has no twin, so
-        ;; the table gets no refers there: named limit, a program compiled in
-        ;; a module whose evaluated code names a var it :refers from a
-        ;; non-core namespace by its bare name does not find it
-        refers (into {} (sort (for [[s v] (if *in-wasm* {} (ns-refers ns-obj))
+        refers (into {} (sort (for [[s v] (ns-refers ns-obj)
                                     :let [tn (when (var? v) (some-> (var-ns-name v) symbol find-ns ns-name str))]
                                     :when (and tn (not (core-nss tn)))]
                                 [(str s) tn])))
@@ -1445,14 +1441,13 @@
         ;; carried compiler analyses core's defns) the module's resolve-global
         ;; finds it through :refers, as native does. Refers to core are left
         ;; out, as ns-table-entry! leaves them: core's names resolve already.
-        ;; No ns-refers twin in a module, so none there (its named limit).
         refers (into {} (sort (remove nil? (map (fn [e]
                                                   (let [v (val e)
                                                         found (when (var? v) (find-ns (symbol (var-ns-name v))))
                                                         tn (when found (str (ns-name found)))]
                                                     (when (and tn (not= tn nsn) (not (#{"core" "clojure.core" "let-go.core"} tn)))
                                                       [(str (key e)) tn])))
-                                                (if *in-wasm* {} (ns-refers (symbol nsn)))))))]
+                                                (ns-refers (symbol nsn))))))]
     (list 'let* ['__lw_nsy (list 'clojure.core/symbol (str "<ns " nsn ">")) '__lw_names names]
           {:aliases {} :refers refers :macros {}
            :vars (list 'loop* ['__lw_k 0 '__lw_m {}]
