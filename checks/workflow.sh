@@ -25,6 +25,8 @@
 #                                  over it, in a throwaway worktree: a new
 #                                  check must fail there; exits 0 either way;
 #                                  its logs go to a sibling directory, -base
+#                                  a HEAD behind $LW_STATE_BASE is warned on
+#                                  stderr: its base is the older fork point
 #   workflow.sh pushed [<remote>]  every local issue note is on <remote>
 #                                  (default origin); exits 1 naming the
 #                                  unpushed ones
@@ -130,6 +132,7 @@ baseline() {
   local base wt
   # the diff's own base: where the branch left origin/main
   base=$(diff_base) || return 2
+  behind_warning
   local ids
   if [ $# = 0 ]; then ids=$(branch_rows) || { echo "baseline: the branch's rows cannot be told" >&2; return 2; }; set -- $ids; fi
   [ $# -gt 0 ] || { echo "baseline: no row reads a changed file" >&2; return 0; }
@@ -190,6 +193,14 @@ ig() {
 }
 # the base of the branch's diff
 diff_base() { ig merge-base HEAD "${LW_STATE_BASE:-origin/main}"; }
+# a branch behind its base gets its baseline on the fork point, an older tip:
+# say so on stderr, with the count; never fails
+behind_warning() {
+  local tip=${LW_STATE_BASE:-origin/main} n
+  n=$(ig rev-list --count "HEAD..$tip" 2>/dev/null) || return 0
+  [ "${n:-0}" -gt 0 ] && echo "baseline: HEAD is $n commit(s) behind $tip; the base is the fork point, not $tip's tip" >&2
+  return 0
+}
 # the files the branch's diff touches, NUL-separated: changed since the base,
 # and untracked (a nested repository, listed as dir/, is not one)
 branch_files() {
@@ -401,6 +412,11 @@ selftest_diff() {  # diff-sha and branch_files, in a throwaway repository
   ck 'a review with no tree is refused (exit 4)' 'wf declare abc0005 45_review_ok n >/dev/null 2>&1; [ $? = 4 ]'
   ck 'a subdirectory of a worktree is not a tree' '(mkdir -p "$t/w/sub"; export LW_TREE=$t/w/sub; cd "$t/r" && LW_STATE=$t/st LW_REPO=$t/r "$tool/checks/workflow.sh" diff-sha abc0005 >/dev/null 2>&1); [ $? = 4 ]'
   ck 'a relative LW_TREE is the caller'"'"'s' '[ "$(cd "$t" && LW_TREE=w LW_STATE=$t/st LW_REPO=$t/r "$tool/checks/workflow.sh" diff-sha abc0005)" = "$w" ]'
+  # baseline warns when the branch is behind its base: the rows then run on the fork point, an older main
+  ( mkdir -p "$t/b" && cd "$t/b" && git init -q && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m one \
+      && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m two && git update-ref refs/remotes/origin/main HEAD && git reset -q --hard HEAD~1 )
+  ck 'a branch behind its base is warned, with the count' '(cd "$t/b" && behind_warning 2>&1) | grep -q "1 commit(s) behind"'
+  ck 'a branch ahead of its base is not' '[ -z "$(cd "$t/r" && behind_warning 2>&1)" ]'
   rm -rf "$t"
   return $f
 }
