@@ -25,3 +25,17 @@ description: R6 asks how `go`, channels and `future` are supported (D162: neithe
  Facts that close it
  F1 the llvm owner has answered the seam question: a comment on this issue.
  F2 a D-entry records the decision and names this issue: grep the issue id in DECISIONS.md.
+
+## Comments
+[2026-12-10T05:36:53Z] Matt Parrett: Follow-on, for planning: preemption on top of JSPI. JSPI only suspends; a trigger decides when a go block yields. The 1.0 proposal above is cooperative only. Options for later, effort in PRs on top of the cooperative work:
+ 
+ - cooperative only (1.0): no checks emitted, simplest; a looping go block starves the others. Effort: none extra.
+ - fuel counter (a check per back-edge and fn entry, emitted only when a program uses go): deterministic, no host requirements; slices count work, not time, so the budget needs tuning; per-check cost not measured yet. Effort: +1-2 PRs, low-medium.
+ - shared flag (a Worker timer sets a flag in a SharedArrayBuffer): wall-clock fairness; needs cross-origin isolation, a shared-memory import and a Worker on every host; nondeterministic. Effort: +2-3 PRs, medium (includes most of the fuel work).
+ - fuel + flag: deterministic by default, wall-clock when the host offers it; most moving parts. Effort: fuel + 1-2 PRs.
+ 
+ Yield points sit only in compiled program code, never in runtime primitives, and a yield outside a go block is a no-op. Recommendation: cooperative first, fuel as the follow-on, the flag only if a UI case needs wall-clock fairness. The spawn!/park! seam takes any of these without changing the channel code.
+ 
+ Without JSPI (wasmtime), fuel alone does not help: something must suspend the stack. There the order is stack switching once it ships (Tier 3, x86_64 Linux, off by default in wasmtime 51), else refuse go as in 1.0.
+ 
+ JSPI support as of 2026-12-09 (vendor sources): on by default in Chrome/Edge 137, Firefox 153, Safari 27 (macOS and iOS), node 25+ (24 LTS needs --experimental-wasm-jspi); deno 2.8 and bun 1.4 run it unflagged.
