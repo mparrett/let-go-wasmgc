@@ -39,3 +39,6 @@ description: R6 asks how `go`, channels and `future` are supported (D162: neithe
  Without JSPI (wasmtime), fuel alone does not help: something must suspend the stack. There the order is stack switching once it ships (Tier 3, x86_64 Linux, off by default in wasmtime 51), else refuse go as in 1.0.
  
  JSPI support as of 2026-12-09 (vendor sources): on by default in Chrome/Edge 137, Firefox 153, Safari 27 (macOS and iOS), node 25+ (24 LTS needs --experimental-wasm-jspi); deno 2.8 and bun 1.4 run it unflagged.
+[2026-12-10T17:12:26Z] Norman Nunley, Jr: Yes: M4's green threads should take the same spawn!/park! shape, so a go block suspends and resumes the same way on both targets. On llvm the seam sits over continuations instead of JSPI; if M4 needs the seam to change, I'll raise it here before it diverges.
+ 
+ The preemption follow-on is fine as later work on top of the cooperative 1.0.
