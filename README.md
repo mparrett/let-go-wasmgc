@@ -33,10 +33,12 @@ Experimental, and already running real programs:
 
 - xsofy and legmacs run as WasmGC modules (in the browser and under node)
   and as native binaries.
-- 186 of the 241 files in jank's shared Clojure test suite pass (as of
-  2026-12-08); a pull request may not lower that count.
+- On WasmGC, 186 of the 241 files in jank's shared Clojure test suite pass
+  (as of 2026-12-08); a pull request may not lower that count. The LLVM
+  target's count is not measured yet.
 - Not supported yet: arithmetic on BigDecimal, `go` blocks and channels,
-  `defmulti`, and interop from the evaluator.
+  `defmulti`, and interop from the evaluator. On the LLVM target, BigInt
+  and Ratio are not values yet either.
 
 [docs/STATUS.md](docs/STATUS.md) has the details, module sizes and every
 named limit; [docs/ROADMAP.md](docs/ROADMAP.md) lists what comes next.

@@ -22,7 +22,8 @@ Counts as of 2026-10-20 unless dated otherwise.
   lane; `corpus/jank/baseline-wasm.tsv` ratchets the count, so a pull request
   may not drop a file. Of the rest, 46 print something other than native lg,
   6 still stop on Ratio, BigInt or BigDecimal and 3 do not compile (`checks/jank-suite.sh` prints
-  the table).
+  the table). The llvm lane's baseline, `corpus/jank/baseline.tsv`, records
+  no passing file yet: its count has not been measured.
 - **On the llvm target** (as of 2026-11-14), the same programs compile to
   native binaries. xsofy and legmacs run on it as interactive
   terminal programs (#106), and legmacs reaches the same 343 of 373
@@ -54,4 +55,9 @@ and `type` of a defrecord instance follow native), a protocol method one
 dispatching defn (D204); `extend-type`, `reify` and `defmulti` are not
 seen. [FINDINGS.md](../FINDINGS.md) lists native
 let-go behaviours we met along the way.
+
+On the llvm target, as of 2026-12-10, BigInt, Ratio and BigDecimal are not
+runtime values (D15, git-issue:de22e8e): `bigint`, `rationalize`, `bigdec`
+and a `/` of two Ints that yields a Ratio raise a named error
+(`rt/llvm/math.lg`).
 
