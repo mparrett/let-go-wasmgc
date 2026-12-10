@@ -1,0 +1,21 @@
+id: 0a0936b
+v: 2
+title: Rows become make targets over derived dependencies, replacing the affected.sh table
+status: open
+priority: medium
+created: 2026-12-10T18:53:12Z
+updated: 2026-12-10T18:53:12Z
+author: Norman Nunley, Jr
+assignee: Norman Nunley, Jr
+hash_source: content
+description: checks/affected.sh maps items.tsv rows to inputs through a hand-written table of directory prefixes. It over-selects (any src/ path, src/lower_llvm.lg included, matches about 140 rows, though the WasmGC driver loads lower_llvm.lg only under --target llvm) and can drift from what a check reads (git-issue:c23ba38).
+ 
+ Proposal:
+ 1. Each compile writes a dependency file: lg -deps for the program's sources (proposed upstream), and the driver adds the rt/ files lw_rt.lg links (its file-paths list) and host/ C files.
+ 2. checks/build.mk: one target per program and backend, one stamp per row; rows depend on their programs' .d files and on the scripts their headers name. Up-to-date is a content hash, as gate.sh's attestation keys already are, not mtimes.
+ 3. make -j under checks/sem.sh's slots, so the shared CPU budget holds.
+ 4. affected.sh and its table are retired; the rows a change affects are the stamps it invalidates. The lint git-issue:c23ba38 asks for is no longer needed.
+ 
+ lgx stays out of the build graph (its tasks are ordered chains: no DAG, no up-to-date checks, no parallelism), but an lgx.edn could pin the let-go, legmacs and xsofy checkouts that checks/env.sh now finds by path.
+ 
+ Depends on nooga/let-go#1171 (lg -deps). Refs git-issue:c23ba38.
