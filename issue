@@ -1,0 +1,11 @@
+id: 8e81a3b
+v: 2
+title: llvm: spit and slurp use the posix host's file system
+status: open
+priority: medium
+created: 2026-12-10T17:56:11Z
+updated: 2026-12-10T17:56:11Z
+author: Norman Nunley, Jr
+assignee: Norman Nunley, Jr
+hash_source: content
+description: On the llvm target spit and slurp raise native's ENOENT text for every path (rt/llvm/natives.lg copies the browser module's no-file-system behavior), though the posix host already opens and writes files for core/open and write! (arch/host-open, host-write). legmacs' commands_test scores 0 of 24 on the llvm lane for it (P13.13: spit failed: open /tmp/legmacs-test-roundtrip.txt). Fix: spit through host-open/host-write, slurp through a new host read; bare-metal builds keep the named error. Closes when P13.13's commands_test matches native on llvm.
