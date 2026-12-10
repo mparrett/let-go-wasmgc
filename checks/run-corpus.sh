@@ -6,11 +6,12 @@
 # and print one line per file: MATCH, MISMATCH, NOT IMPLEMENTED, or
 # STALE-EXPECTED. Then "n/total MATCH".
 #
-# oracle.sh is the match relation (it reruns native lg itself). A <file>.expected
+# oracle.sh is the match relation (it runs native lg itself). A <file>.expected
 # next to a program is a committed snapshot of native lg's stdout: it is checked
 # first, and a difference is STALE-EXPECTED (counts as a failure), so a hand-edit
 # or an lg that changed behaviour under the corpus is caught even before any
-# backend exists. Files without .expected skip that step.
+# backend exists. That native run is handed to oracle.sh, so native lg runs once
+# per program either way. Files without .expected skip that step.
 #
 # Exit: 0 all MATCH; 1 any MISMATCH or STALE-EXPECTED; 2 otherwise not all
 # MATCH because the backend (checks/wasm-run.sh) is missing or unimplemented.
@@ -126,11 +127,13 @@ rtlib_warm() {
 
 # One program -> $t/<i>.line (its report line(s)) and $t/<i>.cls (match|hard|ni).
 prog() {
-  local i=$1 f=$2 out cls w ns n nrc brc o rc
+  local i=$1 f=$2 out cls w ns n nrc brc o rc nat=""
   out=$t/$i.line; cls=$t/$i.cls; w=$t/$i.w
   if [ -e "$f.expected" ]; then
-    # LG_ARGS as oracle.sh passes it (a multi-namespace program's -source-paths)
-    "$root/checks/limit.sh" run "$LG" ${LG_ARGS:-} "$f" >"$w/native.out" 2>/dev/null
+    # LG_ARGS as oracle.sh passes it (a multi-namespace program's -source-paths);
+    # oracle.sh reuses this run (LW_ORACLE_NATIVE) instead of a second one
+    "$root/checks/limit.sh" run "$LG" ${LG_ARGS:-} "$f" >"$w/native.out" 2>"$w/native.err"
+    echo $? >"$w/native.rc"; nat=$w/native
     if ! cmp -s "$f.expected" "$w/native.out"; then
       { echo "STALE-EXPECTED $f"; diff "$f.expected" "$w/native.out" | head -4 | sed 's/^/    /'; } >"$out"
       echo hard >"$cls"; return
@@ -154,7 +157,7 @@ prog() {
   if [ ! -x "$runner" ]; then
     echo "NOT IMPLEMENTED $f (checks/wasm-run.sh missing)" >"$out"; echo ni >"$cls"; return
   fi
-  o=$(WASM_RUN=$runner "$root/checks/oracle.sh" "$f" 2>&1); rc=$?
+  o=$(WASM_RUN=$runner LW_ORACLE_NATIVE=$nat "$root/checks/oracle.sh" "$f" 2>&1); rc=$?
   case $rc in
     0) echo "MATCH $f" >"$out"; echo match >"$cls" ;;
     3) echo "NOT IMPLEMENTED $f: $(printf '%s' "$o" | head -1)" >"$out"; echo ni >"$cls" ;;
