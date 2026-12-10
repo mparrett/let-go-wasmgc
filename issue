@@ -9,3 +9,6 @@ author: Norman Nunley, Jr
 assignee: Norman Nunley, Jr
 hash_source: content
 description: baseline copies the caller's checks/ into a worktree at origin/main (workflow.sh baseline: rm -rf $wt/checks; cp -R checks). A checkout behind origin/main hands the base stale checks: on 2026-12-10 a checkout 54 commits behind (51 files differing under checks/) made P2.1, P2.9, P13.7, P13.11 and P13.15 fail on main; P2.9 run alone on main passed 181/181. The copy is there so a new row can fail on the base, but nothing checks that the caller's checks/ descends from the base. Fix options: refuse unless origin/main is an ancestor of HEAD, or copy only the rows the change adds. Closes when baseline from a stale checkout refuses or reports it.
+
+## Comments
+[2026-12-10T14:41:29Z] Norman Nunley, Jr: Resolved by commit 91679a0: feat(checks): baseline warns when HEAD is behind its base
