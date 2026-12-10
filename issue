@@ -9,3 +9,6 @@ author: Norman Nunley, Jr
 assignee: Norman Nunley, Jr
 hash_source: content
 description: run_rows sends checks/run.sh's stdout and stderr to /dev/null and prints only '<row> <exit>'. baseline then removes its worktree, so a failure on the base cannot be diagnosed without rerunning the row by hand (2026-12-10: five baseline rows failed with no log). Keep each row's output in a log per run (for example under $LW_STATE or a mktemp dir named in the output) and print its path beside a non-zero exit. Closes when a failing row in rows or baseline prints a path to its full output.
+
+## Comments
+[2026-12-10T14:26:47Z] Norman Nunley, Jr: Already fixed on main by #83: run_rows keeps each row's output under a row_logs directory and prints its path. Filed from a checkout 54 commits behind main.
