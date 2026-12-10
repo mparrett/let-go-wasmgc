@@ -22,7 +22,7 @@
 ;; the same type name, printed form, hash and =, but (compare (float 1) 1.0)
 ;; throws natively and is 0 here.
 (ns llvm.math
-  (:refer-clojure :exclude [float float? int? rem rand-int abs bigint numerator denominator bigdec round-bigdec])
+  (:refer-clojure :exclude [float float? int? rem rand-int abs bigint rationalize numerator denominator bigdec round-bigdec])
   (:require [llvm.arch :as arch]
             [llvm.seq :as sq]
             [llvm.str :as s]
@@ -326,6 +326,9 @@
 ;; CoreDenominator) take a Ratio only, and no Ratio exists here, so each
 ;; raises native's message for whatever it is given.
 (defn ^{:twin "core/bigint"} bigint [x] (c/raise (arch/bytes-of-string "llvm: bigint makes a BigInt (numeric tower, D15)")))
+;; rationalize (CoreRationalizef) makes a Ratio from a Float: a named limit,
+;; as for bigint.
+(defn ^{:twin "core/rationalize"} rationalize [x] (c/raise (arch/bytes-of-string "llvm: rationalize makes a Ratio (numeric tower, D15)")))
 (defn ^{:twin "core/numerator"} numerator [x] (c/raise (arch/bytes-of-string "numerator expects a Ratio")))
 (defn ^{:twin "core/denominator"} denominator [x] (c/raise (arch/bytes-of-string "denominator expects a Ratio")))
 ;; bigdec (CoreBigDec) makes a BigDecimal, which the runtime does not have
