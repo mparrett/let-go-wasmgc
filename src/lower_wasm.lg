@@ -3897,6 +3897,14 @@
                               (str (target-prefix) "the value of " v " is not reachable from its stand-in:"
                                    " only a var the program defines has one (named limit)"))))))
 
+;; :line/:column/:file the driver stamps on a program var, by "ns/name". In
+;; a module alter-meta! on a program var leaves (meta v) unchanged (wasm.natives'
+;; silent difference), so var-const-form adds the keys meta lacks; natively meta
+;; already has them
+(def var-locs (atom {}))
+
+(defn var-loc-key [v] (str (:ns (meta v)) "/" (:name (meta v))))
+
 (defn var-const-form
   "P2.14 (D112): a var as a value, (var x) or #'x. The backend has no Var
    kind; a var is stood in by an interned constant: the Symbol #'ns/name
@@ -3910,7 +3918,8 @@
    the value of a var the program defines; any other var's raises the named
    limit. var-get and alter-var-root are wasm.natives' (still the limit)."
   [v]
-  (let [m (meta v)
+  (let [m (reduce (fn [acc e] (if (contains? acc (key e)) acc (assoc acc (key e) (val e))))
+                  (meta v) (get @var-locs (var-loc-key v)))
         ;; P5.9: the form's keys first, then var-meta-tail, as native prints
         ks (concat (remove (set var-meta-tail) (keys m)) (filter #(contains? m %) var-meta-tail))
         m (reduce (fn [acc k]

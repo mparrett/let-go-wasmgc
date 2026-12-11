@@ -1673,7 +1673,9 @@
                  (when-let [s (and (seq? form) (#{'defn 'defn- 'def} (first form)) (def-sym form))]
                    (let [v (try (resolve s) (catch e nil))]
                      (when (and (var? v) (= *ns* (:ns (meta v))))
-                       (alter-meta! v merge (select-keys (meta form) [:line :column]) {:file in})))))
+                       (alter-meta! v merge (select-keys (meta form) [:line :column]) {:file in})
+                       (swap! lw/var-locs assoc (lw/var-loc-key v)
+                              (merge (select-keys (meta form) [:line :column]) {:file in}))))))
         step (fn step [_ form]
                (try
                ;; Portability wrappers expose deftests only after their macro
