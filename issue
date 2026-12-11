@@ -21,3 +21,10 @@ description: The carried compiler (P12.4) compiles a multi-namespace program, on
  F2 all four multi programs MATCH in the fixed-point check.
  F3 the 17 corpus/eval programs that matched on 2026-12-10 still match.
  F4 compiled programs are unchanged natively: P8.0.
+
+## Comments
+[2026-12-11T15:10:23Z] Matt Parrett: Cause and a proposal, 2026-12-11. driver/load-libs! (src/driver.lg:1257) loads a require by (eval form): natively lg resolves the library from its -source-paths. In the module that eval is wasm.eval's require* (rt/wasm/eval_wasm.lg:267), which raises "unable to load namespace" for any namespace that is not already in the registry or the program table (known-ns?, line 263). progtypes, sections and types stop there; aliases gets past it but lacks the library FnInfo globals, so its libraries are not indexed either.
+ 
+ Proposal, for a decision before code: require* gains a fallback used only when the carried driver sets it, a source-path list (driver/source-paths, which #153 fills from LW_ASSEMBLE_SP). For an unknown namespace it finds the file as driver/ns-file does (hyphen then underscore path, .lg/.cljc/.clj per root), reads it through the host (the LW_HOST_FS read the module already uses for the program) and evaluates it with load-string* in that namespace, then registers the namespace so known-ns? holds. Compiled programs never set the list, so they are unchanged, and P8.0 should show no movement.
+ 
+ Questions: (1) is reading library files through the host from inside wasm.eval acceptable, or should the driver hand the module the library texts up front (the host reads them, the module only evaluates)? The second keeps the runtime free of file access. (2) Anything in index-lib-ns! that assumes lg itself loaded the namespace (its file meta, load order)? F2 of this issue would show it either way.
