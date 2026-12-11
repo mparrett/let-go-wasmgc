@@ -18,3 +18,6 @@ description: The carried compiler (P12.4) fails on corpus/eval/program/regex-upr
  F2 the nil callee is named: the function the module calls, and where its value should come from, with a file:line.
  F3 the 17 programs that matched on 2026-12-10 still match.
  F4 compiled programs are unchanged natively: P8.0.
+
+## Comments
+[2026-12-11T18:53:11Z] Matt Parrett: Fix: #156. Cause: rx-parse-uprop called two maps held by defs, nil when the backend is carried in a module (not resolve, so 301141d is unrelated). F1 and F3 hold at the PR head (18 of 18, regex-uprops included); P8.0 moves the 17 eval programs by +1394 bytes.
