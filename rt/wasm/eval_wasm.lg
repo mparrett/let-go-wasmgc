@@ -262,18 +262,62 @@
 
 (defn- known-ns? [nm] (or (n/ns-exists*? nm) (some? (prog nm))))
 
+;; The namespace resolver: what the host installs to find a namespace's
+;; source, a fn from its name (a String) to {:text <source> :path <where it
+;; came from>} or nil. Nil by default, so a compiled program's require is
+;; unchanged. The carried driver installs one over its source paths and the
+;; host's file read; a host holding the texts up front can install one backed
+;; by a map.
+(def ns-resolver (atom nil))
+(defn install-ns-resolver! [f] (reset! ns-resolver f) nil)
+;; names already put to the resolver, so each is loaded (or missed) once: a
+;; namespace that exists is not therefore loaded (an in-ns or a binding of
+;; *ns* creates it empty), so native's loaded-libs is kept here, not
+;; inferred from the registry
+(def ^:private ns-tried (atom #{}))
+
+;; nm's source evaluated in nm, the caller's namespace put back after:
+;; load-string reads every form before running any, so a ::k or a
+;; syntax-quoted symbol after the ns form must already read in nm.
+(defn- load-in-ns! [nm text] (n/set-cur! (n/add-ns* nm)) (load-string* text))
+(defn- load-ns-text! [nm text]
+  (let [saved (cur-ns)]
+    (try (load-in-ns! nm text)
+      (finally (n/set-cur! saved)))))
+
+;; a line on stderr
+(defn- println-err [s] (write! *err* (str s "\n")))
+
+;; Load nm through the resolver the first time it is asked for; true when the
+;; resolver had its text. With a namespace the program holds too, the program
+;; wins (as a parent class loader does) and the resolver is only asked so the
+;; shadowed source can be reported: a stale bundle would otherwise hide it.
+(defn- resolve-ns! [nm in-prog]
+  (let [f @ns-resolver]
+    (if (or (nil? f) (contains? @ns-tried nm))
+      false
+      (let [_ (swap! ns-tried conj nm) r (f nm)]
+        (cond (nil? r) false
+              in-prog (do (println-err (str "warning: namespace " nm " is in the program, which shadows " (:path r))) false)
+              :else (do (load-ns-text! nm (:text r)) true))))))
+
 ;; CoreRequire at run time: a spec [lib :as a :refer [x ...]] records the
 ;; alias and refers under the current ns (the seam's :aliases / :refers).
+;; A namespace comes from the program table, else from the host's resolver,
+;; else it must already exist (a runtime namespace, or one evaluated here).
 (defn- require* [& specs]
   (doseq [spec specs]
     (let [lib (if (vector? spec) (first spec) spec)]
-      (cond (not (symbol? lib)) (raise (str "require expected Symbol or Vector, got " (type-name spec)))
-            (not (known-ns? (canon (str lib)))) (raise (str "unable to load namespace " lib))
-            (vector? spec)
-            (let [opts (apply hash-map (rest spec)) cur (cur-ns) libn (canon (str lib))]
-              (when-let [a (:as opts)] (swap! n/registry assoc-in [:aliases cur (str a)] libn))
-              (when (sequential? (:refer opts))
-                (doseq [r (:refer opts)] (swap! n/registry assoc-in [:refers cur (str r)] libn)))))))
+      (when-not (symbol? lib) (raise (str "require expected Symbol or Vector, got " (type-name spec))))
+      (let [nm (canon (str lib))]
+        (cond (some? (prog nm)) (resolve-ns! nm true)
+              (resolve-ns! nm false) nil
+              (not (n/ns-exists*? nm)) (raise (str "unable to load namespace " lib))))
+      (when (vector? spec)
+        (let [opts (apply hash-map (rest spec)) cur (cur-ns) libn (canon (str lib))]
+          (when-let [a (:as opts)] (swap! n/registry assoc-in [:aliases cur (str a)] libn))
+          (when (sequential? (:refer opts))
+            (doseq [r (:refer opts)] (swap! n/registry assoc-in [:refers cur (str r)] libn)))))))
   nil)
 
 ;; ---------------------------------------------------------------------------

@@ -19,7 +19,12 @@
 ;; a multi-namespace program's library roots (-main's -source-paths, which
 ;; this file bypasses by calling compile-text)
 (let [sp (os/getenv "LW_ASSEMBLE_SP")]
-  (when (seq sp) (reset! d/source-paths (vec (clojure.string/split sp #":")))))
+  (when (seq sp)
+    (reset! d/source-paths (vec (clojure.string/split sp #":")))
+    ;; the module's require finds a library namespace through the resolver
+    ;; (wasm.eval/install-ns-resolver!), reading the file driver/ns-file names
+    (wasm.eval/install-ns-resolver!
+      (fn [nm] (when-let [p (d/ns-file (symbol nm))] {:text (slurp p) :path p})))))
 ;; one form: compile-text evaluates the program's forms in their own
 ;; namespace and leaves *ns* there, so a later top-level form of this file
 ;; would resolve its names in the wrong one (natively; the module's code is

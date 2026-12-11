@@ -790,7 +790,10 @@
 
 (def source-paths (atom []))
 
-(defn path-exists? [p] (some? (try (os/stat p) (catch e nil))))
+;; In a module os/stat always answers nil (no file system, rt/wasm/natives.lg),
+;; while slurp reads through the host when it is built with LW_HOST_FS=1, so
+;; the carried driver finds a library file by reading it.
+(defn path-exists? [p] (some? (try (or (os/stat p) (slurp p)) (catch e nil))))
 
 (defn ns-file
   "The source file of ns-sym under the source paths, or nil (a native or
