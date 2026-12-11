@@ -28,3 +28,21 @@ description: The carried compiler (P12.4) compiles a multi-namespace program, on
  Proposal, for a decision before code: require* gains a fallback used only when the carried driver sets it, a source-path list (driver/source-paths, which #153 fills from LW_ASSEMBLE_SP). For an unknown namespace it finds the file as driver/ns-file does (hyphen then underscore path, .lg/.cljc/.clj per root), reads it through the host (the LW_HOST_FS read the module already uses for the program) and evaluates it with load-string* in that namespace, then registers the namespace so known-ns? holds. Compiled programs never set the list, so they are unchanged, and P8.0 should show no movement.
  
  Questions: (1) is reading library files through the host from inside wasm.eval acceptable, or should the driver hand the module the library texts up front (the host reads them, the module only evaluates)? The second keeps the runtime free of file access. (2) Anything in index-lib-ns! that assumes lg itself loaded the namespace (its file meta, load order)? F2 of this issue would show it either way.
+[2026-12-11T20:25:48Z] Norman Nunley, Jr: Yes to reading through the host, behind one resolver seam rather than inside `require*`.
+ 
+ `require*` keeps its order and gains a last step:
+ 
+ 1. the registry (`n/ns-exists*?`): already loaded;
+ 2. the program table (`prog`): compiled into the bundle;
+ 3. the resolver: given a namespace name, it returns the source text and the path it came from, or nil. `require*` evaluates the text with `load-string*` in that namespace and registers it, so `known-ns?` holds from then on.
+ 
+ The bundle wins, as a parent class loader does in Java. When source paths are set and a namespace is in the bundle and also on a path, I'd have it warn: a stale bundle that silently shadows the source is the bug that order hides.
+ 
+ The resolver is a value the host installs, nil by default, so compiled programs are unchanged and P8.0 should not move. That covers both of your options for question 1:
+ 
+ - the carried driver installs one that searches `driver/source-paths` the way `driver/ns-file` does and reads through the LW_HOST_FS read;
+ - a host that hands over the texts up front installs one backed by a map.
+ 
+ The runtime itself gets no file access either way: it calls whatever the host installed. llvm's posix host implements the same seam once it can read files, which it can't yet (it has an open but no read; git-issue:8e81a3b adds the read). A live REPL that requires at run time takes the host-read resolver.
+ 
+ On question 2: `index-lib-ns!` assumes the namespace is already evaluated. It throws "did not load" for a defn whose var is not interned, so the resolver's eval must come first, which the order above gives. Its three-argument form also reads the file again by path through `read-program`. Passing the forms through the four-argument form avoids a second host read and keeps the indexed text identical to the evaluated text. I haven't checked the rest of it for file-meta or load-order assumptions; your F2 would show any.
