@@ -4,10 +4,11 @@ title: The carried compiler compiles regex-uprops.lg, as native does
 status: open
 priority: medium
 created: 2026-12-11T00:28:20Z
-updated: 2026-12-11T00:28:20Z
+updated: 2026-12-11T00:28:27Z
 author: Matt Parrett
 assignee: Matt Parrett
 hash_source: content
+blocks: 006904d
 description: The carried compiler (P12.4) fails on corpus/eval/program/regex-uprops.lg, which native lg compiles: the module exits 1 after 9 s with "TypeError: nil is not a function". The program uses the Unicode letter classes (\p{Lu}, \P{L}, \p{^Lu}) in regex literals and re-seq, re-find, re-matches and clojure.string/replace. Found by the corpus/eval fixed-point sweep of 2026-12-10.
  
  Witness at d24f960 (#151 on #149, lg 659bf1c0): LW_PROGRAM_TABLE=1 LW_SC_FIXTURES=corpus/eval/program/regex-uprops.lg checks/self-compile-assemble.sh exits 1 with "the module exited 1 (9s)". The message matches 301141d (resolve of a program's own defn returns nil in a compiled program); whether the carried compiler reaches resolve on this program is not yet checked.
