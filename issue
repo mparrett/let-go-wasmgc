@@ -18,3 +18,6 @@ description: The carried compiler (P12.4) emits different text from native lg fo
  F2 the cause is named: which reachability input (the eval forms, the registry natives, or the closures under map/alter-var-root) the carried compiler misses, with a file:line.
  F3 the 17 programs that matched on 2026-12-10 still match.
  F4 compiled programs are unchanged natively: P8.0.
+
+## Comments
+[2026-12-11T18:53:11Z] Matt Parrett: Fix: #155. Cause: the module evaluator's core table had no ns-interns or ns-aliases, so the carried compile raised a compile error at the first top-level ns-interns call. F1 and F3 hold at the PR head (18 of 18 in the fixed-point check, registry-probe included); P8.0 moves the 17 eval programs by +1756 bytes.
