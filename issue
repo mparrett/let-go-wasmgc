@@ -4,10 +4,11 @@ title: The carried compiler emits native's text for registry-probe.lg
 status: open
 priority: medium
 created: 2026-12-11T00:28:14Z
-updated: 2026-12-11T00:28:14Z
+updated: 2026-12-11T00:28:27Z
 author: Matt Parrett
 assignee: Matt Parrett
 hash_source: content
+blocks: 006904d
 description: The carried compiler (P12.4) emits different text from native lg for corpus/eval/registry/registry-probe.lg, the program that exercises the namespace registry by eval (ns-interns, ns-aliases, ns-resolve, find-var, intern, alter-var-root). Found by the corpus/eval fixed-point sweep of 2026-12-10, where it is one of two programs out of 23 whose output diverges (17 byte-identical, 4 multi-file programs not yet runnable by the check).
  
  Witness at d24f960 (#151 on #149, lg 659bf1c0): LW_PROGRAM_TABLE=1 LW_SC_FIXTURES=corpus/eval/registry/registry-probe.lg checks/self-compile-assemble.sh exits 1 with "the carried WAT differs from native's". Every hunk in the diff head is native-only: the env print_nl import, two main closures ($clo__main__fn13681, $clo__main__fn13827, the fn literals passed to map and alter-var-root), the wasm.natives/ns-aliases closure, and const globals. The carried compiler appears to see fewer reachable definitions than native, not differently ordered ones.
