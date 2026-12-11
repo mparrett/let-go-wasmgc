@@ -46,3 +46,13 @@ description: The carried compiler (P12.4) compiles a multi-namespace program, on
  The runtime itself gets no file access either way: it calls whatever the host installed. llvm's posix host implements the same seam once it can read files, which it can't yet (it has an open but no read; git-issue:8e81a3b adds the read). A live REPL that requires at run time takes the host-read resolver.
  
  On question 2: `index-lib-ns!` assumes the namespace is already evaluated. It throws "did not load" for a defn whose var is not interned, so the resolver's eval must come first, which the order above gives. Its three-argument form also reads the file again by path through `read-program`. Passing the forms through the four-argument form avoids a second host read and keeps the indexed text identical to the evaluated text. I haven't checked the rest of it for file-meta or load-order assumptions; your F2 would show any.
+[2026-12-11T23:56:46Z] Matt Parrett: Status of the resolver seam as you described it (branch feat/ns-resolver, on main plus #153; not yet a PR).
+ 
+ F1 ESTABLISHED for aliases.lg: `checks/self-compile-assemble.sh` with LW_PROGRAM_TABLE=1 on corpus/eval/program/multi/aliases.lg and alter-own-defn.lg: MATCH 2 fixtures. The runtime keeps its own set of names it has put to the resolver, as native loaded-libs does, because a library namespace already exists (empty) before anything loads it, so "exists" cannot mean "loaded". A namespace the program holds still asks the resolver once, only to warn about the shadowed source.
+ 
+ F2 CONTRADICTED for progtypes.lg, sections.lg and types.lg: their libraries use defprotocol, deftype and defrecord, and the module evaluator has none of them (`Can't resolve defprotocol in this context`). Natively load-libs! evaluates the ns form with eval, so lg loads the library; the program's own forms of those kinds go through compile-text's step (native! for defprotocol, deftype-forms for deftype and defrecord), never the evaluator.
+ 
+ A choice for you:
+ (a) the resolver may also return a :load fn, which require* calls in place of load-string*; the carried driver supplies one that runs each library form through the same step compile-text uses for the program, so the evaluator stays as it is;
+ (b) teach the evaluator defprotocol, deftype and defrecord.
+ My default is (a): it reuses the code the program path already proves, and a host that hands over plain texts keeps the plain seam. P8.0 cost of the seam not yet measured; the PR will carry it.
