@@ -16,6 +16,10 @@
 (ns self-compile-assemble (:require [lwx.lw-ext] [lwx.driver :as d] [lwx.lower-wasm :as lw]))
 
 (def in (let [p (os/getenv "LW_ASSEMBLE_IN")] (if (seq p) p "corpus/scalar/ref.lg")))
+;; a multi-namespace program's library roots (-main's -source-paths, which
+;; this file bypasses by calling compile-text)
+(let [sp (os/getenv "LW_ASSEMBLE_SP")]
+  (when (seq sp) (reset! d/source-paths (vec (clojure.string/split sp #":")))))
 ;; one form: compile-text evaluates the program's forms in their own
 ;; namespace and leaves *ns* there, so a later top-level form of this file
 ;; would resolve its names in the wrong one (natively; the module's code is
