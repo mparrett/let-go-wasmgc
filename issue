@@ -56,3 +56,10 @@ description: The carried compiler (P12.4) compiles a multi-namespace program, on
  (a) the resolver may also return a :load fn, which require* calls in place of load-string*; the carried driver supplies one that runs each library form through the same step compile-text uses for the program, so the evaluator stays as it is;
  (b) teach the evaluator defprotocol, deftype and defrecord.
  My default is (a): it reuses the code the program path already proves, and a host that hands over plain texts keeps the plain seam. P8.0 cost of the seam not yet measured; the PR will carry it.
+[2026-12-12T13:25:25Z] Norman Nunley, Jr: (b), and I'll build it; keep your resolver's plain seam, with no :load fn, and land your branch as it stands.
+ 
+ Natively deftype, defrecord and defprotocol are macros in core.lg that expand to runtime calls (make-deftype, make-deftype-instance, defprotocol*, make-protocol-fn, extend-type*), so a type defined at run time already has a generic representation there. The module has those calls only as stubs in rt/wasm/poly.lg. Its evaluator expands macros with its own hand copies instead of core's.
+ 
+ So the work is: expand reader output with core's macros, written in lg, in place of the evaluator's copies; then implement the poly.lg calls on native's representation. The open part is protocol dispatch over both compiled struct types and runtime types. A live REPL in the module needs all of this either way, and (a) would leave it unbuilt.
+ 
+ aliases.lg and alter-own-defn.lg match on your branch now. I'll take F2 for progtypes.lg, sections.lg and types.lg once this lands on top.
