@@ -1,0 +1,21 @@
+id: dc610ad
+v: 2
+title: The module evaluator expands reader output with let-go's own macros, written in lg
+status: open
+priority: medium
+created: 2026-12-12T16:12:10Z
+updated: 2026-12-12T16:12:10Z
+author: Norman Nunley, Jr
+assignee: Norman Nunley, Jr
+hash_source: content
+description: The module evaluator expands reader output with let-go's own macros, written in lg, not hand copies.
+ 
+ rt/wasm/eval.lg expands let, loop, fn, defn, defmacro and the rest with its own copies (the table at line 753) and treats deftype, defrecord, defprotocol, reify and defmulti as unknown symbols. Natively these are macros in core.lg that expand to runtime calls (make-deftype, make-deftype-instance, register-type-parent!, defprotocol*, make-protocol-fn, extend-type*); the module has those calls only as stubs in rt/wasm/poly.lg.
+ 
+ The work: one expander in lg, applied to what the reader returns, using core's macro definitions; then the poly.lg calls on native's runtime-type representation, with protocol dispatch that takes both compiled struct types and runtime types. The compiler front end may share the expander; the design pass decides that.
+ 
+ Facts that close it
+ F1 progtypes.lg, sections.lg and types.lg (corpus/eval/program/multi) load their libraries through the resolver and MATCH in the fixed-point check.
+ F2 the evaluator's hand-copied macro table is gone; its macro forms come from core's definitions.
+ F3 the corpus/eval programs that match today still match.
+ F4 compiled programs are unchanged natively: P8.0.
