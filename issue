@@ -1,0 +1,17 @@
+id: 69a11cb
+v: 2
+title: A collection literal held by a def keeps its value in carried code
+status: open
+priority: medium
+created: 2026-12-13T02:03:52Z
+updated: 2026-12-13T02:03:52Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: In a module that carries the backend, a def whose value is a collection literal comes out nil or empty at run time. Three places work around it by turning the def into a fn: builtin-nss in rt/wasm/natives.lg (a vector, line 171), core-table* in rt/wasm/eval_wasm.lg (a map, line 282, cached through an atom) and rx-parse-uprop in src/lw_ext.lg (two maps turned into conds, #156). Any other def of a collection literal in carried code meets it, and the failure is a later "nil is not a function" or a missing entry, far from the def. No reduced case exists yet.
+ 
+ Facts that close it
+ F1 a minimal carried program with (def m {"a" 1}) and (def v [1 2]) read at run time prints what native lg prints: a reduced case under corpus/ and the row that runs it.
+ F2 the cause is named: which pass drops the value (lowering of a constant collection to a global, its initialiser order, or the carried reader), with file:line.
+ F3 the three workarounds are back to defs, or each keeps a note naming this issue.
+ F4 compiled programs are unchanged natively: P8.0.
