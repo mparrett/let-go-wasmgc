@@ -299,7 +299,13 @@
       (let [_ (swap! ns-tried conj nm) r (f nm)]
         (cond (nil? r) false
               in-prog (do (println-err (str "warning: namespace " nm " is in the program, which shadows " (:path r))) false)
-              :else (do (load-ns-text! nm (:text r)) true))))))
+              ;; a load that throws is not a load: the name leaves ns-tried so a
+              ;; retry (the library fixed, required again) loads it afresh, as
+              ;; native adds a lib to loaded-libs only once its load succeeds.
+              ;; ns-tried still guards a cyclic require while the load runs.
+              :else (do (try (load-ns-text! nm (:text r))
+                          (catch e (swap! ns-tried disj nm) (throw e)))
+                        true))))))
 
 ;; CoreRequire at run time: a spec [lib :as a :refer [x ...]] records the
 ;; alias and refers under the current ns (the seam's :aliases / :refers).

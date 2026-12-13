@@ -1,0 +1,12 @@
+;; P7 program table (B): run with LG_ARGS="-source-paths corpus/eval/program/multi/lib".
+;; A library that throws while it loads is not loaded: a second require loads
+;; it again rather than finding its half-made namespace and returning.
+;; evlib.flaky throws on its first load only. The requires run in a macro so
+;; that both compilers run them (a def's value runs only at run time); a
+;; compiler that expands the form again finds the library loaded.
+(ns eval.retry)
+(defmacro retried []
+  (let [first-try (try (require 'evlib.flaky) :loaded (catch Exception e (ex-message e)))]
+    (require 'evlib.flaky)
+    [first-try ((resolve 'evlib.flaky/v))]))
+(println (retried))
