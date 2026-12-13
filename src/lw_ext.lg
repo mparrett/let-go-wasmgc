@@ -445,9 +445,6 @@
   (let [[out lo] (reduce (fn [[out lo] [a b]] [(if (< lo a) (conj out [lo (dec a)]) out) (inc b)]) [[] 0] rs)]
     (if (<= lo 0x10FFFF) (conj out [lo 0x10FFFF]) out)))
 
-(def ^:private rx-uprops {"Lu" :Lu "Ll" :Ll "L" :L})
-(def ^:private rx-uprop-neg {:Lu :NLu :Ll :NLl :L :NL})
-
 (defn- rx-parse-uprop
   "Go's parseUnicodeClass after `\\p` (neg false) or `\\P` (neg true), the
    name at @pos: \\pX (one letter) or \\p{Name}, a leading ^ in the braces
@@ -463,9 +460,13 @@
                  (let [t (apply str (subvec cs (inc @pos) e))] (reset! pos (inc e)) t))
                (let [c (nth cs @pos)] (swap! pos inc) (str c)))
           caret (clojure.string/starts-with? nm "^")
-          k (rx-uprops (if caret (subs nm 1) nm))]
+          ;; cond, not a map in a def: a map literal held by a def is nil
+          ;; when this file is carried in a module (the self-compiled backend),
+          ;; and case would take gensyms as this file loads (P9.1)
+          b (if caret (subs nm 1) nm)
+          k (cond (= b "Lu") :Lu (= b "Ll") :Ll (= b "L") :L :else nil)]
       (when (nil? k) (fail (str "Unicode class \\p{" nm "}")))
-      [:cls (if (not= neg caret) (rx-uprop-neg k) k)])))
+      [:cls (if (not= neg caret) (cond (= k :Lu) :NLu (= k :Ll) :NLl :else :NL) k)])))
 
 (defn regex-parse
   "{:ast .. :groups n} for pattern src, or throws (unsupported syntax).
