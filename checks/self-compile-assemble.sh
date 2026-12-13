@@ -52,12 +52,15 @@ for ref in $fixtures; do
   # the renamed copy, run natively: the module's own names (lwx.lw-ext/double-v)
   # are part of the text it emits
   # (lwx.driver does not start a compile on load, so -main is called here)
-  if ! "$LG" -source-paths "$lib" -e "(require 'lwx.driver) (lwx.driver/-main \"--no-rtlib\" \"$ref\" \"$t/$b.native.wat\")" >"$t/$b.native.log" 2>&1 ||
+  # a multi-namespace fixture's libraries sit in a lib/ beside it (as P7.11's
+  # corpus/eval/program/multi/lib); both compiles get it as a source path
+  sp=; [ -d "$(dirname "$ref")/lib" ] && sp=$(cd "$(dirname "$ref")/lib" && pwd)
+  if ! "$LG" -source-paths "$lib${sp:+:$sp}" -e "(require 'lwx.driver) (lwx.driver/-main \"--no-rtlib\" ${sp:+\"-source-paths\" \"$sp\" }\"$ref\" \"$t/$b.native.wat\")" >"$t/$b.native.log" 2>&1 ||
      [ ! -s "$t/$b.native.wat" ]; then
     echo "MISMATCH $b: the native compile failed:"; tail -5 "$t/$b.native.log"; fail=1; continue
   fi
   start=$(date +%s)
-  LW_RT_SNAPSHOT=$t/rt-snapshot.edn LW_ASSEMBLE_IN=$ref LW_ASSEMBLE_OUT=$t/$b.wasm \
+  LW_RT_SNAPSHOT=$t/rt-snapshot.edn LW_ASSEMBLE_IN=$ref LW_ASSEMBLE_SP=$sp LW_ASSEMBLE_OUT=$t/$b.wasm \
     node "$root/src/run.mjs" "$t/m.wasm" "$prog" >"$t/$b.module.txt" 2>"$t/$b.module.err"
   rc=$?
   run=$(( $(date +%s) - start ))
