@@ -1,0 +1,26 @@
+id: f4cde6a
+v: 2
+title: The GC target has double arrays: make-array :double, double-array and into-array :double, with unboxed aget/aset
+status: open
+priority: medium
+created: 2026-12-15T04:40:34Z
+updated: 2026-12-15T04:40:34Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: The GC target has no double array: make-array :double and into-array :double stop at a named limit, and double-array has no twin. Numeric programs keep their state in double arrays (a path tracer's scene, ray state and accumulation buffer), so this is the one gap between those programs and the GC target; their float kernels already lower unboxed. The llvm runtime has an F64s array kind (rt/llvm/arrays.lg) to compare against, though its make-array :double hits the same limit (rt/llvm/natives.lg) and its aget boxes the element.
+ 
+ Witness at main 65502bb, the program
+ 
+     (def a (make-array :double 3))
+     (aset a 1 2.5)
+     (defn sum ^double [^doubles xs] (loop [i 0 s 0.0] (if (< i (alength xs)) (recur (inc i) (+ s (aget xs i))) s)))
+     (println (vec a) (sum a) (sum (double-array [1.5 2.0])) (vec (into-array :double [1 2])))
+ 
+ prints `[0.0 2.5 0.0] 2.5 3.5 [1.0 2.0]` natively; under checks/wasm-run.sh it raises `lower-wasm: make-array of :double/:float (no float arrays) (named limit)`. Alone, `(double-array [1.5 2.0])` raises `core/double-array has no twin` and `(into-array :double [1 2])` raises `into-array :double or :float needs a double array`.
+ 
+ Facts that close it
+ F1 the witness program prints the same line natively and under checks/wasm-run.sh.
+ F2 a corpus program with make-array, double-array, into-array, aget, aset, alength and aclone on a double array matches under checks/oracle.sh, in a corpus row.
+ F3 aget and aset on a ^doubles local lower to the f64 array's get and set with no box or unbox call around them: the sum loop's function in the witness module's WAT.
+ F4 programs that use no double array are byte-identical: P8.0.
