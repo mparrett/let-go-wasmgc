@@ -1,0 +1,7 @@
+;; Throws the first time it loads (evlib.flag/armed starts true), then loads;
+;; corpus/eval/program/multi/retry.lg requires it twice.
+(ns evlib.flaky (:require [evlib.flag :as flag]))
+(when @flag/armed
+  (reset! flag/armed false)
+  (throw (ex-info "evlib.flaky: first load fails" {})))
+(defn v [] 42)
