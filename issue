@@ -13,3 +13,6 @@ description: nooga/let-go #1143 (nth throws on maps and sets) needs one approval
  I merged main into the branch for the author: the only conflict was main's deletion of pkg/rt/generated.sums, which I kept, and make generate changed nothing more. make check-generated and go test ./pkg/... pass, and CI is green at the new head. The ruleset's extra approval for unattributed changes now blocks the merge, and my own approval predates my merge commit, so it needs yours.
  
  Closes when #1143 merges.
+
+## Comments
+[2026-12-15T01:26:38Z] Matt Parrett: Checked 2026-12-15: nooga/let-go main requires one approving review and does not dismiss approvals on push or require the last push to be approved, so the approval of 2026-12-07 still counts (reviewDecision APPROVED at 7f7efa5e). What blocks the merge now is a conflict: #1175 and #1177 landed on main after the main merge. A second review is coming anyway. Note for whoever rebases: #1143 edits the nth fast path and vm.Indexed, which an upcoming let-go PR (MapEntry implements Nth) also touches; whichever merges second rebases.
