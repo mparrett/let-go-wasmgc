@@ -23,3 +23,6 @@ description: Found in review of #118. Native lg builds a record's entries as pla
  F2 `corpus/wasm/records.lg` has a line with `map-entry?`, `key` and `val` on a record entry, and `checks/oracle.sh corpus/wasm/records.lg` exits 0.
  
  Related from the same review: `sortable?`, `coll?`, `seqable-k?` and `callable?` in rt/wasm/core.lg each keep their own ckind list, which is how #76 missed `sort`; one shared collection-kind predicate would stop the next miss.
+
+## Comments
+[2026-12-15T04:57:45Z] Matt Parrett: Native moves, as the description left open: nooga/let-go #1181 (stacked on #1180) makes a record's entries map entries, as in Clojure and as the wasm runtime already builds them. F1 holds natively with that change (the probe prints `true true let-go.lang.ArrayVector` and `:a 1` on both). It closes here once the pinned lg includes #1181; F2 (the corpus line) can land with the pin bump. #1180 fixes merge/into/conj of a map into a record, which dropped values natively; #1181 also gives MapEntry Nth, so [k v] destructuring of a map entry no longer builds a seq per access.
