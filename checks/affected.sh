@@ -120,6 +120,7 @@ P8.5	src/ rt/ host/wazero/ checks/wasm-run-linear.sh checks/oracle.sh corpus/sca
 P8.12	src/ rt/ host/wazero/ checks/wasm-run-linear.sh checks/linear-runner-abi-check.sh checks/fixtures/linear-argv.lg checks/fixtures/linear-large-host.lg checks/oracle.sh
 P8.11	src/ rt/ checks/linear-division-check.sh checks/fixtures/linear-float-division.lg corpus/refused/linear/integer-division.lg corpus/refused/linear/first-class-division.lg
 P8.13	oracle host/wazero/ checks/wasm-run-linear.sh checks/run-corpus.sh corpus/linear-numeric/
+P8.14	oracle checks/wasm-run.sh checks/run-corpus.sh corpus/linear-numeric/
 P13.1	oracle src/ host/native/ targets/ checks/native-run.sh corpus/llvm-scalar/ checks/llvm-probe.sh
 P13.2	src/ targets/ corpus/llvm-profile/ checks/llvm-profile-check.sh checks/llvm-probe.sh
 P13.3	oracle src/ host/native/ targets/ checks/native-run.sh checks/llvm-word-check.sh corpus/llvm-scalar/ corpus/llvm/ corpus/llvm-profile/ checks/llvm-probe.sh corpus/consts/
