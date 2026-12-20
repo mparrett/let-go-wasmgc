@@ -29,3 +29,11 @@
          (instance? (type (try (/ 1 0) (catch e e))) (sorted-map :key 1))
          (= (type (sorted-map :key 1)) (type (try (/ 1 0) (catch e e))))
          (instance? (type 1) (find-var 'core/+)))
+;; a var's type is its value's, through a chain of vars; one that holds a
+;; builtin var find-var made is checked without reading it
+(def wrapped (find-var 'core/+))
+(def twice #'wrapped)
+(def one 1)
+(def via-one #'one)
+(println (instance? (type 1) #'wrapped) (instance? (type 1) #'twice)
+         (instance? (type 1) #'one) (instance? (type 1) #'via-one))

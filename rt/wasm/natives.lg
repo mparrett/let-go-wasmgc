@@ -662,14 +662,16 @@
 ;; value here, so t is nil for one and the answer is false, as it is for
 ;; (instance? nil x). A type value (core's JVM aliases, (type y)) holds for x
 ;; when it is x's type, as CoreInstancep compares Type(); types are interned,
-;; so identical? is that comparison (git-issue:0726508). A var stand-in
-;; whose value the module cannot read (one find-var made) answers false, as
+;; so identical? is that comparison (git-issue:0726508). A var's type is
+;; its value's, so a chain of vars is followed one var at a time: one whose
+;; value the module cannot read (a stand-in find-var made) answers false, as
 ;; native does for a builtin var, instead of raising through type-of.
 (defn ^{:twin "core/instance?"} instance? [t x]
   (cond (nil? t) false
-        (= 35 (c/ckind t)) (if (if (= 2 (c/standin x)) (c/var-readable? x) true)
-                             (identical? t (c/type-of x))
-                             false)
+        (= 35 (c/ckind t)) (loop [x x]
+                             (if (= 2 (c/standin x))
+                               (if (c/var-readable? x) (recur (c/var-value x)) false)
+                               (identical? t (c/type-of x))))
         :else (or (identical? t x) (identical? t (c/record-tag x)))))
 
 ;; record? is true of a record struct (a defrecord's instance; a deftype with
