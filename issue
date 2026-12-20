@@ -1,0 +1,16 @@
+id: 4c5bb83
+v: 2
+title: The auto-promoting arithmetic ops (+' -' *' inc' dec') have twins in the module.
+status: open
+priority: medium
+created: 2026-12-20T21:59:19Z
+updated: 2026-12-20T21:59:19Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: Why now: core_test/plus_squote and star_squote fail only on "core/+' has no twin" / "core/*' has no twin", and bigint also hits +'/-' (via inc'/dec'), measured at ad04fb8. The tower (D243) already promotes on overflow for BigInt, so the twins are thin.
+ 
+ Facts that close it
+ F1 +' -' *' inc' dec' lower to twins that promote Int overflow to BigInt as native does: corpus rows at Long/MAX_VALUE and MIN_VALUE, wasm == native.
+ F2 checks/jank-suite.sh --filter core_test/plus_squote,core_test/star_squote passes both; baseline raised.
+ F3 core_test/bigint no longer reports a missing twin (it may still fail on instance? clojure.lang.BigInt until the class-value issue closes).
