@@ -1,0 +1,16 @@
+id: 0726508
+v: 2
+title: (instance? java.lang.Long (long 0)) and the other numeric classes answer as native in a module.
+status: open
+priority: medium
+created: 2026-12-20T21:59:19Z
+updated: 2026-12-20T21:59:19Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: Why now: six jank files (core_test/byte, short, int, long, double, float) fail only on this; every coercion row in them already matches native (measured at ad04fb8, 20-file numeric run). Native lang.go aliases java.lang.Byte/Short/Integer/Long to IntType, Float/Double to FloatType, and clojure.lang.BigInt/Ratio/BigDecimal and java.math.BigDecimal to their types; a module resolves those names to nil, so instance? answers false.
+ 
+ Facts that close it
+ F1 each of the 11 class names above, used as a value, lowers to the module's interned type for that class: a corpus row per name (instance? true for a matching value, false for another kind), wasm == native.
+ F2 instance? over a type value compares (type x): checks/jank-suite.sh --filter core_test/byte,core_test/short,core_test/int,core_test/long,core_test/double,core_test/float passes all six; baseline-wasm.tsv raised to 1 for them.
+ F3 no regression: the P5.13 ratchet (checks/jank-suite.sh --ratchet) exits 0.
