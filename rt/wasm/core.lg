@@ -463,6 +463,57 @@
   ([] (sq/box-int 1)) ([a] a) ([a b] (mul2 a b)) ([a b c] (mul2 (mul2 a b) c)) ([a b c d] (mul2 (mul2 (mul2 a b) c) d)))
 (defn mul-seq [xs] (let [s (sq/seq xs)] (if (wasm/null? s) (sq/box-int 1) (fold 2 (sq/first s) (sq/next s)))))
 
+;; The promoting ops (CorePlusP & co., numbers_promote.go): an Int-Int
+;; result that overflows is the exact BigInt instead of the error, through
+;; let-go.lang.tower's Int-pair arm, which does not downgrade; every other
+;; pair is +, - or * (git-issue:4c5bb83). inc' and dec' are core.lg's, over
+;; these.
+(defn- promoted [op a b] (tw-out (tw/arith op (tw-in a) (tw-in b))))
+(defn- add2p [a b]                                        ; NumAddP
+  (if (if (= 1 (sq/kind a)) (= 1 (sq/kind b)) false)
+    (let [x (sq/unbox-int a) y (sq/unbox-int b) r (wasm/i64-add x y)]
+      (if (< (bit-and (bit-xor x r) (bit-xor y r)) 0) (promoted 0 a b) (sq/box-int r)))
+    (add2 a b)))
+(defn- sub2p [a b]                                        ; NumSubP
+  (if (if (= 1 (sq/kind a)) (= 1 (sq/kind b)) false)
+    (let [x (sq/unbox-int a) y (sq/unbox-int b) r (wasm/i64-sub x y)]
+      (if (< (bit-and (bit-xor x y) (bit-xor x r)) 0) (promoted 1 a b) (sq/box-int r)))
+    (sub2 a b)))
+(defn- mul2p [a b]                                        ; NumMulP
+  (if (if (= 1 (sq/kind a)) (= 1 (sq/kind b)) false)
+    (let [x (sq/unbox-int a) y (sq/unbox-int b)]
+      (if (mul-ok? x y) (sq/box-int (wasm/i64-mul x y)) (promoted 2 a b)))
+    (mul2 a b)))
+;; NumNegP: MinInt64 promotes, and a BigInt stays a BigInt ((-' 1N) is -1N,
+;; where unary - downgrades), so both go to the tower as 0 - a.
+(defn- neg1p [a]
+  (let [k (sq/kind a)]
+    (cond (= k 1) (let [n (sq/unbox-int a)]
+                    (if (= n -9223372036854775808) (promoted 1 (sq/box-int 0) a) (sq/box-int (wasm/i64-sub 0 n))))
+          (= 42 (ckind a)) (promoted 1 (sq/box-int 0) a)
+          :else (neg1 a))))
+(defn- foldp [op acc xs]
+  (loop [acc acc s xs]
+    (if (wasm/null? s) acc
+        (recur (cond (= op 0) (add2p acc (sq/first s)) (= op 1) (sub2p acc (sq/first s)) :else (mul2p acc (sq/first s)))
+               (sq/next s)))))
+
+(defn ^{:twin "core/+'"} addp
+  ([] (sq/box-int 0)) ([a] a) ([a b] (add2p a b)) ([a b c] (add2p (add2p a b) c)) ([a b c d] (add2p (add2p (add2p a b) c) d)))
+(defn addp-seq [xs] (let [s (sq/seq xs)] (if (wasm/null? s) (sq/box-int 0) (foldp 0 (sq/first s) (sq/next s)))))
+
+(defn ^{:twin "core/-'"} subp
+  ([] (raise-arity 0)) ([a] (neg1p a)) ([a b] (sub2p a b)) ([a b c] (sub2p (sub2p a b) c)) ([a b c d] (sub2p (sub2p (sub2p a b) c) d)))
+(defn subp-seq [xs]
+  (let [s (sq/seq xs)]
+    (cond (wasm/null? s) (raise-arity 0)
+          (wasm/null? (sq/next s)) (neg1p (sq/first s))
+          :else (foldp 1 (sq/first s) (sq/next s)))))
+
+(defn ^{:twin "core/*'"} mulp
+  ([] (sq/box-int 1)) ([a] a) ([a b] (mul2p a b)) ([a b c] (mul2p (mul2p a b) c)) ([a b c d] (mul2p (mul2p (mul2p a b) c) d)))
+(defn mulp-seq [xs] (let [s (sq/seq xs)] (if (wasm/null? s) (sq/box-int 1) (foldp 2 (sq/first s) (sq/next s)))))
+
 ;; inc/dec are lg fns over the IR op, so their overflow carries the op's
 ;; "ExecutionError: " prefix once caught (unlike + as a value).
 (defn- op-overflow [] (throw (wasm/new sq/Err 1 (wasm/bytes-of-string "integer overflow")
