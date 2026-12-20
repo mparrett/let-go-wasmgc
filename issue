@@ -15,3 +15,6 @@ description: Why now: six jank files (core_test/byte, short, int, long, double, 
  F1 each of the 11 class names above, used as a value, lowers to the module's interned type for that class: a corpus row per name (instance? true for a matching value, false for another kind), wasm == native.
  F2 instance? over a type value compares (type x): checks/jank-suite.sh --filter core_test/byte,core_test/short,core_test/int,core_test/long,core_test/double,core_test/float passes all six; baseline-wasm.tsv raised to 1 for them.
  F3 no regression: the P5.13 ratchet (checks/jank-suite.sh --ratchet) exits 0.
+
+## Comments
+[2026-12-20T22:40:29Z] Matt Parrett: PR #160 at fbb2ea6. F1 ESTABLISHED: corpus/wasm/class-values.lg MATCH. F2 ESTABLISHED: the six files 6/6 MATCH, baseline raised. F3: no baseline file regresses (241/241 present, none fewer); --ratchet's join needs a C-sorted baseline on linux, see the PR.
