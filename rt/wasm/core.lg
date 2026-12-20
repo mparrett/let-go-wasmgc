@@ -136,6 +136,11 @@
   (let [rs (wasm/get Globals 2 globals)]
     (wasm/set! Globals 2 globals (m/massoc (if (wasm/null? rs) (m/empty-map) rs) (var-key v) x))
     x))
+(defn var-readable?
+  "Can var-value read the var stand-in v (a root, or a reader fn), rather
+   than raise the named limit for a stand-in find-var made?"
+  [v]
+  (if (var-root-set? v) true (if (wasm/null? (m/mget (wasm/get MetaNamed 1 v) (lw-var-kw) (wasm/null))) false true)))
 (defn var-value [v]
   (if (var-root-set? v)
     (m/mget (wasm/get Globals 2 globals) (var-key v) (wasm/null))
@@ -238,7 +243,10 @@
           (= k 11) (if (= 0 (pv/vpkind x)) 23 11)       ; ArrayVector shares MapEntry's id; PersistentVector has its own (39 is PersistentTreeSet's)
           (= k 10) (if (= 0 (pv/vpkind (wasm/get sq/PVecSeq 0 x))) 2 10) ; Sequence: id 10
           (= k 35) (if (repeat-type? x) 9 35)
-          (= k 26) (if (= 0 (wasm/get sq/Err 0 x)) 26 38)
+          ;; a runtime error (not ex-info) takes 27, the slot MapSeq/SetSeq's
+          ;; kind leaves free (they type as ListType); 38 is SortedMap's, and
+          ;; sharing it made the two one type value (git-issue:0726508)
+          (= k 26) (if (= 0 (wasm/get sq/Err 0 x)) 26 27)
           (= k 8) 7
           (= k 27) 2                                     ; MapSeq/SetSeq: ListType
           ;; ArrayChunk and ChunkBuffer are ListType natively ((type (chunk-first (range 5))))

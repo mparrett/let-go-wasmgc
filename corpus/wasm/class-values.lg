@@ -23,3 +23,9 @@
 ;; instance? over (type y), and over a type value itself
 (println (instance? (type 1) 2) (instance? (type 1) 2.5) (instance? (type 1N) 3N)
          (instance? java.lang.Long java.lang.Long))
+;; a caught runtime error is not a sorted map's type, and a builtin var
+;; that find-var returns is checked without reading its value
+(println (instance? (type (sorted-map :key 1)) (try (/ 1 0) (catch e e)))
+         (instance? (type (try (/ 1 0) (catch e e))) (sorted-map :key 1))
+         (= (type (sorted-map :key 1)) (type (try (/ 1 0) (catch e e))))
+         (instance? (type 1) (find-var 'core/+)))
