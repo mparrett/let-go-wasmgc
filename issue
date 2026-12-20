@@ -4,10 +4,11 @@ title: (instance? java.lang.Long (long 0)) and the other numeric classes answer 
 status: open
 priority: medium
 created: 2026-12-20T21:59:19Z
-updated: 2026-12-20T21:59:19Z
+updated: 2026-12-20T22:02:57Z
 author: Matt Parrett
 assignee: Matt Parrett
 hash_source: content
+labels: corpus:lang/numbers
 description: Why now: six jank files (core_test/byte, short, int, long, double, float) fail only on this; every coercion row in them already matches native (measured at ad04fb8, 20-file numeric run). Native lang.go aliases java.lang.Byte/Short/Integer/Long to IntType, Float/Double to FloatType, and clojure.lang.BigInt/Ratio/BigDecimal and java.math.BigDecimal to their types; a module resolves those names to nil, so instance? answers false.
  
  Facts that close it
