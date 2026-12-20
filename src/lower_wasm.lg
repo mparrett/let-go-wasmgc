@@ -1924,13 +1924,25 @@
 (def class-name-codes {"let-go.lang.ArrayVector" 0 "let-go.lang.PersistentVector" 1
                        "let-go.lang.TransientMap" 2 "let-go.lang.Array" 3})
 
+;; The JVM class names lang.go's installClojureCompatAliases binds in core to
+;; let-go's numeric types (java.lang.Long is IntType), so that
+;; (instance? java.lang.Long x) answers as native (git-issue:0726508). A JVM
+;; name with no entry stays a native var without a module value: nil, and
+;; instance? of nil is false.
+(def compat-class-codes {"java.lang.Byte" 4 "java.lang.Short" 4 "java.lang.Integer" 4 "java.lang.Long" 4
+                         "java.lang.Float" 5 "java.lang.Double" 5
+                         "clojure.lang.BigInt" 6 "clojure.lang.Ratio" 7
+                         "clojure.lang.BigDecimal" 8 "java.math.BigDecimal" 8})
+
 (defn class-name-code
-  "The class-type code of a var named let-go.lang.<Class>, nil for other
-   vars; a let-go class the runtime has no type for fails the compile."
+  "The class-type code of a var named let-go.lang.<Class> or of one of core's
+   JVM aliases, nil for other vars; a let-go class the runtime has no type
+   for fails the compile."
   [v]
   (let [s (str v) n (subs s (inc (str/last-index-of s "/")))]
-    (when (str/starts-with? n "let-go.lang.")
-      (or (class-name-codes n) (fail "unsupported class name as a value" {:class n :fn *fname*})))))
+    (cond (str/starts-with? n "let-go.lang.")
+          (or (class-name-codes n) (fail "unsupported class name as a value" {:class n :fn *fname*}))
+          (str/starts-with? s "#'core/") (compat-class-codes n))))
 
 (defn var-value-wat*
   "A constant var used as a value (not in callee position)."

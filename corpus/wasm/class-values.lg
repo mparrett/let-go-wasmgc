@@ -1,0 +1,25 @@
+;; core's JVM class names as values (git-issue:0726508): lang.go binds
+;; java.lang.Long and the other numeric names to let-go's types, and
+;; instance? compares a value's type with them. One row per name: the values
+;; it holds for, then the ones it does not.
+(def xs [0 -7 1.5 ##NaN 1N 1/2 1.5M "s" :k nil [1]])
+(defn row [nm t] (println nm (mapv #(instance? t %) xs)))
+(row "Byte" java.lang.Byte)
+(row "Short" java.lang.Short)
+(row "Integer" java.lang.Integer)
+(row "Long" java.lang.Long)
+(row "Float" java.lang.Float)
+(row "Double" java.lang.Double)
+(row "BigInt" clojure.lang.BigInt)
+(row "Ratio" clojure.lang.Ratio)
+(row "clojure BigDecimal" clojure.lang.BigDecimal)
+(row "java BigDecimal" java.math.BigDecimal)
+;; the jank files' shape: the class at the call site, a coerced value
+(println (instance? java.lang.Long (long 0)) (instance? java.lang.Double (double 0))
+         (instance? java.lang.Float (float 0)) (instance? java.lang.Integer (int 0)))
+;; a class value is the same type value (type x) gives, and prints as it
+(println (= java.lang.Long (type 1)) (= java.lang.Double (type 1.5)) (= java.lang.Long java.lang.Integer)
+         (str java.lang.Long) (str clojure.lang.BigInt))
+;; instance? over (type y), and over a type value itself
+(println (instance? (type 1) 2) (instance? (type 1) 2.5) (instance? (type 1N) 3N)
+         (instance? java.lang.Long java.lang.Long))

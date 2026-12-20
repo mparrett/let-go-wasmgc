@@ -660,11 +660,13 @@
 ;; carrying it when it has fields (wasm.core's Rec, D234), and the type's var
 ;; holds the tag). A native class (String, java.util.regex.Pattern) is no
 ;; value here, so t is nil for one and the answer is false, as it is for
-;; (instance? nil x).
+;; (instance? nil x). A type value (core's JVM aliases, (type y)) holds for x
+;; when it is x's type, as CoreInstancep compares Type(); types are interned,
+;; so identical? is that comparison (git-issue:0726508).
 (defn ^{:twin "core/instance?"} instance? [t x]
-  (if (nil? t)
-    false
-    (or (identical? t x) (identical? t (c/record-tag x)))))
+  (cond (nil? t) false
+        (= 35 (c/ckind t)) (identical? t (c/type-of x))
+        :else (or (identical? t x) (identical? t (c/record-tag x)))))
 
 ;; record? is true of a record struct (a defrecord's instance; a deftype with
 ;; fields is encoded the same way, so it answers true for one too: named
