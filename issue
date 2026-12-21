@@ -18,3 +18,4 @@ description: Why now: core_test/derive fails only on (derive String ::object) an
 
 ## Comments
 [2026-12-21T01:49:44Z] Matt Parrett: On branch fix/class-values-string-boolean (4b6d26c, stacked on #162; PR opens after #162 merges). F1 ESTABLISHED and F2 ESTABLISHED: corpus/wasm/class-values.lg MATCH. F3 ESTABLISHED: derive passes, baseline raised. parents and ancestors fail on (parents String) holding Object natively, the GC lane's named limit on a type's own ancestry; descendants on (descendants Object), and Object still lowers to nil.
+[2026-12-21T05:06:51Z] Matt Parrett: 6f4cb9e on #163: PersistentHashSet and Object mapped too. F3 ESTABLISHED: derive passes; ancestors, parents and descendants fail only on assertions (type ancestry, a named limit; (descendants Object) not throwing), none on a nil class.
