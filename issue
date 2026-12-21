@@ -15,3 +15,6 @@ description: Why now: core_test/derive fails only on (derive String ::object) an
  F1 each of the five names lowers to the type (type x) gives for a matching value: a corpus row per name, wasm == native.
  F2 derive and isa? with String as the tag: a corpus row, wasm == native.
  F3 checks/jank-suite.sh --filter core_test/derive,core_test/parents,core_test/ancestors: each passes or fails for a reason other than a nil class; baseline raised for those that pass.
+
+## Comments
+[2026-12-21T01:49:44Z] Matt Parrett: On branch fix/class-values-string-boolean (4b6d26c, stacked on #162; PR opens after #162 merges). F1 ESTABLISHED and F2 ESTABLISHED: corpus/wasm/class-values.lg MATCH. F3 ESTABLISHED: derive passes, baseline raised. parents and ancestors fail on (parents String) holding Object natively, the GC lane's named limit on a type's own ancestry; descendants on (descendants Object), and Object still lowers to nil.
