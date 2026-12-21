@@ -30,6 +30,10 @@
 # (with an LW_JANK_OUT holding results.tsv: skip the ~30 min run and only
 # re-evaluate the mode over it; exit 2 when there is nothing to reuse).
 set -uo pipefail
+# sort and join below must collate alike on every host: under en_US, GNU sort
+# ignores the `_` in `assoc_in` and GNU join then refuses the order, so a
+# linux ratchet reported every baseline file after it as missing
+export LC_ALL=C
 here=$(cd "$(dirname "$0")/.." && pwd)
 . "$here/checks/env.sh"
 mode=run; filter=""
@@ -103,9 +107,16 @@ case $mode in
   update-baseline) cp "$out/passing.tsv" "$baseline"; echo "baseline $baseline: $(awk -F'\t' '{s+=$2} END{print s}' "$out/passing.tsv") deftests" ;;
   ratchet)
     [ -f "$baseline" ] || { echo "NOT IMPLEMENTED: ratchet: no baseline at $baseline (run --update-baseline first)"; exit 3; }
-    missing=$(join -t $'\t' -v1 "$baseline" "$out/passing.tsv")
+    # the baseline as given may be in another order (one --update-baseline
+    # wrote under en_US before LC_ALL=C), so join a C-sorted copy of it; the
+    # copy is a fresh temp file, so no LW_JANK_BASELINE can name it and be
+    # truncated before it is read
+    sorted_base=$(mktemp "${TMPDIR:-/tmp}/jank-baseline.XXXXXX") || { echo "ratchet: cannot create a temp file"; exit 1; }
+    trap 'rm -f "$sorted_base"' EXIT
+    sort "$baseline" > "$sorted_base" || { echo "ratchet: cannot sort $baseline"; exit 1; }
+    missing=$(join -t $'\t' -v1 "$sorted_base" "$out/passing.tsv")
     if [ -n "$missing" ]; then echo "ratchet: baseline files missing from this run (a filtered or crashed run?):"; cut -f1 <<<"$missing" | sed 's/^/  /'; exit 1; fi
-    worse=$(join -t $'\t' "$baseline" "$out/passing.tsv" | awk -F'\t' '$3 < $2 {print $1 " " $2 " -> " $3}')
+    worse=$(join -t $'\t' "$sorted_base" "$out/passing.tsv" | awk -F'\t' '$3 < $2 {print $1 " " $2 " -> " $3}')
     if [ -n "$worse" ]; then echo "ratchet: fewer passing deftests than $baseline:"; printf '  %s\n' "$worse"; exit 1; fi
     echo "ratchet: no file below its baseline ($baseline)" ;;
 esac
