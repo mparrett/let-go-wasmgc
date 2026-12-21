@@ -50,3 +50,12 @@
 (println (isa? String :x/object) (isa? (type "s") :x/object))
 (underive String :x/object)
 (println (isa? String :x/object))
+;; java.lang.Boolean on a value it holds for, clojure.lang.PersistentHashSet,
+;; and Object, a type no value has natively (instance? is false of all)
+(println (instance? java.lang.Boolean false) (instance? java.lang.Boolean true) (= java.lang.Boolean Boolean)
+         (instance? clojure.lang.PersistentHashSet #{1}) (instance? clojure.lang.PersistentHashSet [1])
+         (= clojure.lang.PersistentHashSet (type #{})))
+(println (str Object) (str java.lang.Object) (= Object java.lang.Object) (instance? Object 1) (instance? Object nil)
+         (= Object (type 1)) (type Object))
+(let [h (derive (make-hierarchy) clojure.lang.PersistentHashSet :x/object)]
+  (println (isa? h clojure.lang.PersistentHashSet :x/object) (isa? h (type #{}) :x/object)))
