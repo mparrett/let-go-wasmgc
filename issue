@@ -15,3 +15,6 @@ description: Why now: core_test/plus_squote and star_squote fail only on "core/+
  F1 +' -' *' inc' dec' lower to twins that promote Int overflow to BigInt as native does: corpus rows at Long/MAX_VALUE and MIN_VALUE, wasm == native.
  F2 checks/jank-suite.sh --filter core_test/plus_squote,core_test/star_squote passes both; baseline raised.
  F3 core_test/bigint no longer reports a missing twin (it may still fail on instance? clojure.lang.BigInt until the class-value issue closes).
+
+## Comments
+[2026-12-21T00:19:34Z] Matt Parrett: PR #161 at 581992a. F1 ESTABLISHED: corpus/wasm/promoting-ops.lg MATCH. F2: plus_squote and star_squote no longer miss a twin; they fail only on the BigDecimal named limit, so they stay at 0. F3 ESTABLISHED: bigint passes (with #160), baseline raised.
