@@ -1925,14 +1925,17 @@
                        "let-go.lang.TransientMap" 2 "let-go.lang.Array" 3})
 
 ;; The JVM class names lang.go's installClojureCompatAliases binds in core to
-;; let-go's numeric types (java.lang.Long is IntType), so that
-;; (instance? java.lang.Long x) answers as native (git-issue:0726508). A JVM
+;; let-go's types (java.lang.Long is IntType, String StringType), so that
+;; (instance? java.lang.Long x) answers as native (git-issue:0726508) and a
+;; class is a value derive and isa? can take (git-issue:36bb463). A JVM
 ;; name with no entry stays a native var without a module value: nil, and
 ;; instance? of nil is false.
 (def compat-class-codes {"java.lang.Byte" 4 "java.lang.Short" 4 "java.lang.Integer" 4 "java.lang.Long" 4
                          "java.lang.Float" 5 "java.lang.Double" 5
                          "clojure.lang.BigInt" 6 "clojure.lang.Ratio" 7
-                         "clojure.lang.BigDecimal" 8 "java.math.BigDecimal" 8})
+                         "clojure.lang.BigDecimal" 8 "java.math.BigDecimal" 8
+                         "String" 9 "Boolean" 10 "java.lang.Boolean" 10
+                         "clojure.lang.Keyword" 11 "clojure.lang.Symbol" 12})
 
 (defn class-name-code
   "The class-type code of a var named let-go.lang.<Class> or of one of core's

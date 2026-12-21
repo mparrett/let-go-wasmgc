@@ -275,7 +275,12 @@
   (cond (= c 0) (pv/empty-vec)
         (= c 1) (pv/vretag (pv/empty-vec) 1 (wasm/null))
         (= c 2) (m/transient-map (m/empty-map))
-        :else (arr/object-array (sq/box-int 0))))
+        (= c 3) (arr/object-array (sq/box-int 0))
+        ;; core's String, Boolean, Keyword and Symbol aliases (codes 9-12)
+        (= c 9) (s/mk-str (wasm/bytes-of-string ""))
+        (= c 10) (sq/bool true)
+        (= c 11) (s/kw-of-bytes (wasm/bytes-of-string "a"))
+        :else (s/sym-of-bytes (wasm/bytes-of-string "a"))))
 ;; core's JVM aliases of the numeric types (git-issue:0726508), codes 4-8:
 ;; interned by id and name as type-of would intern them, without building an
 ;; example (a small BigInt literal need not stay a BigInt).
@@ -293,7 +298,8 @@
                  (= c 4) 1 (= c 5) 22 (= c 6) 42 (= c 7) 43 :else 44)
         tab (wasm/get Globals 1 globals)
         t (wasm/aget pv/Node tab id)]
-    (cond (wasm/null? t) (if (< c 4)
+    (cond (> c 8) (type-of (class-example c))              ; interned by type-of under its own id
+          (wasm/null? t) (if (< c 4)
                            (type-of (class-example c))
                            (let [nt (wasm/new TypeVal (numeric-class-name id) id)] (wasm/aset! pv/Node tab id nt) nt))
           :else t)))

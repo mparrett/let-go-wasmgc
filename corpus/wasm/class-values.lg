@@ -37,3 +37,16 @@
 (def via-one #'one)
 (println (instance? (type 1) #'wrapped) (instance? (type 1) #'twice)
          (instance? (type 1) #'one) (instance? (type 1) #'via-one))
+;; core's String, Boolean, Keyword and Symbol (git-issue:36bb463): each is the
+;; type (type x) gives, so instance? and derive take it as native does
+(println (instance? String "s") (instance? String :s) (instance? Boolean false) (instance? java.lang.Boolean nil)
+         (instance? clojure.lang.Keyword :k) (instance? clojure.lang.Symbol 'k) (instance? clojure.lang.Symbol :k))
+(println (= String (type "s")) (= Boolean (type true)) (= clojure.lang.Keyword (type :k)) (str String) (str clojure.lang.Symbol))
+(let [h (derive (make-hierarchy) String :x/object)]
+;; (parents h String) also holds the type's interface markers natively, which
+;; the GC lane has none of (named limit), so only isa? is compared
+  (println (isa? h String :x/object) (isa? h (type "s") :x/object) (:parents h)))
+(derive String :x/object)
+(println (isa? String :x/object) (isa? (type "s") :x/object))
+(underive String :x/object)
+(println (isa? String :x/object))
