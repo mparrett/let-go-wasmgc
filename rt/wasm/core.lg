@@ -291,14 +291,33 @@
         (= id 42) (wasm/bytes-of-string "let-go.lang.BigInt")
         (= id 43) (wasm/bytes-of-string "let-go.lang.Ratio")
         :else (wasm/bytes-of-string "let-go.lang.BigDecimal")))
-;; core's Object (AnyType): a type no value has, so (instance? Object x) is
-;; false as natively; interned in slot 8, which kind 8 leaves free (it types
-;; as 7), under native's name for it (git-issue:36bb463)
+;; core's Object (AnyType): a type no value has as its own, interned in slot
+;; 8, which kind 8 leaves free (it types as 7), under native's name for it
+;; (git-issue:36bb463). instance? asks object-instance? for it.
 (defn- object-type [tab]
   (let [t (wasm/aget pv/Node tab 8)]
     (if (wasm/null? t)
       (let [nt (wasm/new TypeVal (wasm/bytes-of-string "java.lang.Object") 8)] (wasm/aset! pv/Node tab 8 nt) nt)
       t)))
+(defn object-type? [t] (= 8 (wasm/get TypeVal 1 t)))
+;; Whether native's instance? finds Object among x's type ancestors: the
+;; types directTypeParents (hierarchy.go) gives AnyType, by kind. Strings,
+;; vectors, maps, sets and their sorted forms, lists and every seq (ranges and
+;; repeats too), atoms, promises, errors, arrays and records do; numbers,
+;; characters, booleans, keywords, symbols, fns, transients, volatiles,
+;; delays, reduced and types do not. A deftype without fields is its Keyword
+;; tag here, so it answers false where native says true (named limit).
+(defn object-instance? [x]
+  (if (= 0 (standin x))
+    (let [x (if (= 36 (ckind x)) (wasm/get MetaNamed 0 x) x)
+          k (ckind x)]
+      (cond (if (>= k 2) (<= k 13) false) true          ; lists, seqs, vectors, ranges, repeat
+            (= k 17) true (= k 23) true (= k 24) true (= k 26) true (= k 27) true
+            (= k 30) true (= k 31) true
+            (if (>= k 37) (<= k 40) false) true          ; array, sorted map and set, promise
+            (= k 45) true
+            :else false))
+    false))
 ;; Read on every call (vector?, reduce-kv), so a type already interned is
 ;; taken from the table by its id.
 (defn class-type [code]

@@ -57,5 +57,12 @@
          (= clojure.lang.PersistentHashSet (type #{})))
 (println (str Object) (str java.lang.Object) (= Object java.lang.Object) (instance? Object 1) (instance? Object nil)
          (= Object (type 1)) (type Object))
+;; instance? Object follows native's type ancestry, not the exact type
+(defrecord ObjR [a])
+(println (mapv #(instance? Object %) ["s" [] [1] '(1) () {} {1 2} #{1} (sorted-set 1) (sorted-map 1 2) (range 3) (repeat 2 1)
+                                      (map inc [1]) (seq [1 2]) (seq {1 2}) (cons 1 nil) (atom 1) (ex-info "x" {}) (object-array 1)
+                                      (->ObjR 1) (with-meta [1] {:m 1})]))
+(println (mapv #(instance? java.lang.Object %) [1 1.5 1N 1/2 \a true nil :k 'a inc (volatile! 1) (delay 1) (reduced 1)
+                                                (transient []) String #"a" #'inc]))
 (let [h (derive (make-hierarchy) clojure.lang.PersistentHashSet :x/object)]
   (println (isa? h clojure.lang.PersistentHashSet :x/object) (isa? h (type #{}) :x/object)))
