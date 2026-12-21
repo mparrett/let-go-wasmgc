@@ -30,6 +30,10 @@
 # (with an LW_JANK_OUT holding results.tsv: skip the ~30 min run and only
 # re-evaluate the mode over it; exit 2 when there is nothing to reuse).
 set -uo pipefail
+# sort and join below must collate alike on every host: under en_US, GNU sort
+# ignores the `_` in `assoc_in` and GNU join then refuses the order, so a
+# linux ratchet reported every baseline file after it as missing
+export LC_ALL=C
 here=$(cd "$(dirname "$0")/.." && pwd)
 . "$here/checks/env.sh"
 mode=run; filter=""
