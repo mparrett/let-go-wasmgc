@@ -1,0 +1,16 @@
+id: 36bb463
+v: 2
+title: String, Boolean, Keyword and Symbol, used as values, are the module's types, so derive and instance? take them as native does.
+status: open
+priority: medium
+created: 2026-12-21T01:32:07Z
+updated: 2026-12-21T01:32:07Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: Why now: core_test/derive fails only on (derive String ::object) and (derive (make-hierarchy) String ::object), which raise "derive requires non-nil tag and parent" because String lowers to nil in a module; parents and ancestors raise the same, measured at b1ee51d. lang.go binds String and Boolean (and java.lang.Boolean, clojure.lang.Keyword, clojure.lang.Symbol) to let-go's types, as it binds the numeric names #160 covered.
+ 
+ Facts that close it
+ F1 each of the five names lowers to the type (type x) gives for a matching value: a corpus row per name, wasm == native.
+ F2 derive and isa? with String as the tag: a corpus row, wasm == native.
+ F3 checks/jank-suite.sh --filter core_test/derive,core_test/parents,core_test/ancestors: each passes or fails for a reason other than a nil class; baseline raised for those that pass.
