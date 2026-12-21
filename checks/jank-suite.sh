@@ -108,8 +108,12 @@ case $mode in
   ratchet)
     [ -f "$baseline" ] || { echo "NOT IMPLEMENTED: ratchet: no baseline at $baseline (run --update-baseline first)"; exit 3; }
     # the baseline as given may be in another order (one --update-baseline
-    # wrote under en_US before LC_ALL=C), so join a C-sorted copy of it
-    sorted_base="$out/baseline.sorted.tsv"; sort "$baseline" > "$sorted_base"
+    # wrote under en_US before LC_ALL=C), so join a C-sorted copy of it; the
+    # copy is a fresh temp file, so no LW_JANK_BASELINE can name it and be
+    # truncated before it is read
+    sorted_base=$(mktemp "${TMPDIR:-/tmp}/jank-baseline.XXXXXX") || { echo "ratchet: cannot create a temp file"; exit 1; }
+    trap 'rm -f "$sorted_base"' EXIT
+    sort "$baseline" > "$sorted_base" || { echo "ratchet: cannot sort $baseline"; exit 1; }
     missing=$(join -t $'\t' -v1 "$sorted_base" "$out/passing.tsv")
     if [ -n "$missing" ]; then echo "ratchet: baseline files missing from this run (a filtered or crashed run?):"; cut -f1 <<<"$missing" | sed 's/^/  /'; exit 1; fi
     worse=$(join -t $'\t' "$sorted_base" "$out/passing.tsv" | awk -F'\t' '$3 < $2 {print $1 " " $2 " -> " $3}')
