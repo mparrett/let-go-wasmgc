@@ -64,5 +64,7 @@
                                       (->ObjR 1) (with-meta [1] {:m 1})]))
 (println (mapv #(instance? java.lang.Object %) [1 1.5 1N 1/2 \a true nil :k 'a inc (volatile! 1) (delay 1) (reduced 1)
                                                 (transient []) String #"a" #'inc]))
+;; the Repeat type is its own type's instance, so it reaches Object; others do not
+(println (instance? Object (type (repeat 2 1))) (instance? Object (type [])) (instance? Object (type 1)))
 (let [h (derive (make-hierarchy) clojure.lang.PersistentHashSet :x/object)]
   (println (isa? h clojure.lang.PersistentHashSet :x/object) (isa? h (type #{}) :x/object)))

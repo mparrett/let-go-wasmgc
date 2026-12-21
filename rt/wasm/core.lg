@@ -305,7 +305,8 @@
 ;; vectors, maps, sets and their sorted forms, lists and every seq (ranges and
 ;; repeats too), atoms, promises, errors, arrays and records do; numbers,
 ;; characters, booleans, keywords, symbols, fns, transients, volatiles,
-;; delays, reduced and types do not. A deftype without fields is its Keyword
+;; delays, reduced and types do not, except the Repeat type, whose own type
+;; is Repeat (repeat-type?). A deftype without fields is its Keyword
 ;; tag here, so it answers false where native says true (named limit).
 (defn object-instance? [x]
   (if (= 0 (standin x))
@@ -314,6 +315,7 @@
       (cond (if (>= k 2) (<= k 13) false) true          ; lists, seqs, vectors, ranges, repeat
             (= k 17) true (= k 23) true (= k 24) true (= k 26) true (= k 27) true
             (= k 30) true (= k 31) true
+            (= k 35) (repeat-type? x)
             (if (>= k 37) (<= k 40) false) true          ; array, sorted map and set, promise
             (= k 45) true
             :else false))
