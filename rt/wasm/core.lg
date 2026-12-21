@@ -275,7 +275,13 @@
   (cond (= c 0) (pv/empty-vec)
         (= c 1) (pv/vretag (pv/empty-vec) 1 (wasm/null))
         (= c 2) (m/transient-map (m/empty-map))
-        :else (arr/object-array (sq/box-int 0))))
+        (= c 3) (arr/object-array (sq/box-int 0))
+        ;; core's String, Boolean, Keyword and Symbol aliases (codes 9-12)
+        (= c 9) (s/mk-str (wasm/bytes-of-string ""))
+        (= c 10) (sq/bool true)
+        (= c 11) (s/kw-of-bytes (wasm/bytes-of-string "a"))
+        (= c 12) (s/sym-of-bytes (wasm/bytes-of-string "a"))
+        :else (hs/empty-set)))                             ; 13 clojure.lang.PersistentHashSet
 ;; core's JVM aliases of the numeric types (git-issue:0726508), codes 4-8:
 ;; interned by id and name as type-of would intern them, without building an
 ;; example (a small BigInt literal need not stay a BigInt).
@@ -285,6 +291,35 @@
         (= id 42) (wasm/bytes-of-string "let-go.lang.BigInt")
         (= id 43) (wasm/bytes-of-string "let-go.lang.Ratio")
         :else (wasm/bytes-of-string "let-go.lang.BigDecimal")))
+;; core's Object (AnyType): a type no value has as its own, interned in slot
+;; 8, which kind 8 leaves free (it types as 7), under native's name for it
+;; (git-issue:36bb463). instance? asks object-instance? for it.
+(defn- object-type [tab]
+  (let [t (wasm/aget pv/Node tab 8)]
+    (if (wasm/null? t)
+      (let [nt (wasm/new TypeVal (wasm/bytes-of-string "java.lang.Object") 8)] (wasm/aset! pv/Node tab 8 nt) nt)
+      t)))
+(defn object-type? [t] (= 8 (wasm/get TypeVal 1 t)))
+;; Whether native's instance? finds Object among x's type ancestors: the
+;; types directTypeParents (hierarchy.go) gives AnyType, by kind. Strings,
+;; vectors, maps, sets and their sorted forms, lists and every seq (ranges and
+;; repeats too), atoms, promises, errors, arrays and records do; numbers,
+;; characters, booleans, keywords, symbols, fns, transients, volatiles,
+;; delays, reduced and types do not, except the Repeat type, whose own type
+;; is Repeat (repeat-type?). A deftype without fields is its Keyword
+;; tag here, so it answers false where native says true (named limit).
+(defn object-instance? [x]
+  (if (= 0 (standin x))
+    (let [x (if (= 36 (ckind x)) (wasm/get MetaNamed 0 x) x)
+          k (ckind x)]
+      (cond (if (>= k 2) (<= k 13) false) true          ; lists, seqs, vectors, ranges, repeat
+            (= k 17) true (= k 23) true (= k 24) true (= k 26) true (= k 27) true
+            (= k 30) true (= k 31) true
+            (= k 35) (repeat-type? x)
+            (if (>= k 37) (<= k 40) false) true          ; array, sorted map and set, promise
+            (= k 45) true
+            :else false))
+    false))
 ;; Read on every call (vector?, reduce-kv), so a type already interned is
 ;; taken from the table by its id.
 (defn class-type [code]
@@ -293,7 +328,9 @@
                  (= c 4) 1 (= c 5) 22 (= c 6) 42 (= c 7) 43 :else 44)
         tab (wasm/get Globals 1 globals)
         t (wasm/aget pv/Node tab id)]
-    (cond (wasm/null? t) (if (< c 4)
+    (cond (= c 14) (object-type tab)
+          (> c 8) (type-of (class-example c))              ; interned by type-of under its own id
+          (wasm/null? t) (if (< c 4)
                            (type-of (class-example c))
                            (let [nt (wasm/new TypeVal (numeric-class-name id) id)] (wasm/aset! pv/Node tab id nt) nt))
           :else t)))

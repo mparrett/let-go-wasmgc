@@ -665,13 +665,15 @@
 ;; so identical? is that comparison (git-issue:0726508). A var's type is
 ;; its value's, so a chain of vars is followed one var at a time: one whose
 ;; value the module cannot read (a stand-in find-var made) answers false, as
-;; native does for a builtin var, instead of raising through type-of.
+;; native does for a builtin var, instead of raising through type-of. Object
+;; is no value's own type, so it holds for x when native's type ancestry of x
+;; reaches it (git-issue:36bb463).
 (defn ^{:twin "core/instance?"} instance? [t x]
   (cond (nil? t) false
         (= 35 (c/ckind t)) (loop [x x]
                              (if (= 2 (c/standin x))
                                (if (c/var-readable? x) (recur (c/var-value x)) false)
-                               (identical? t (c/type-of x))))
+                               (if (c/object-type? t) (c/object-instance? x) (identical? t (c/type-of x)))))
         :else (or (identical? t x) (identical? t (c/record-tag x)))))
 
 ;; record? is true of a record struct (a defrecord's instance; a deftype with
