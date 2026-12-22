@@ -1,0 +1,21 @@
+id: d1e5081
+v: 2
+title: The let-go pin moves to main and the eight overrides main has fixed come out
+status: open
+priority: medium
+created: 2026-12-22T05:18:17Z
+updated: 2026-12-22T05:18:17Z
+author: Matt Parrett
+assignee: Matt Parrett
+hash_source: content
+description: An override-deletion pass on 2026-12-21 deleted each of the 13 overrides in src/lower_wasm.lg that work around let-go IR bugs, alone and then together, with main (d8ef90c) on let-go main (e69be8ff), against the same tree with every override kept. Suite: corpus/wasm, review2-4 and review3's fix dirs, floats, control, closure, consts, opmatrix, scalar, typed, natives, intrinsics, edn, depth, reader-ns, poly-wasm; intrinsics-native; gensym-load; the xsofy census; the jank ratchet. Each clean override was then checked with its own repro under checks/oracle.sh.
+ 
+ Eight can go on let-go main: build-builtin-op (unary comparison, let-go#1149), build-loop with its bind-local! guard (let-go#1156), effect-free-inst?, licm/pure-op?, constfold try-identity, the without-licm retry (xsofy census unchanged without it), free-vars (while build-inner-fn-template stays), and constfold's :eq commutative disj (weak: native = is now symmetric for its repro, so nothing exercises it).
+ 
+ Four are still needed, each a let-go bug with a failing program: build-def (review3 var-meta programs read doc and meta as nil), cse inst-key (corpus/wasm bignum-arith, bignum-values, class-values, floats, promoting-ops; jank plus, star), constfold try-primitive (jank bit_not), build-inner-fn-template ((fn ([x] x) ([] x)) called with 5 answers the capture). They stay until let-go fixes them; the four record questions (call-declared-type, infer-arg-types, build-form, total-pure-call?) are not in scope.
+ 
+ Facts that close it:
+ F1 the let-go pin is a let-go main commit at or after e69be8ff: checks/env.sh and LG name it.
+ F2 the eight overrides are gone from src/lower_wasm.lg: grep of each var name in an alter-var-root.
+ F3 gate 2 and the jank ratchet pass at that head (ratchet exit 0 at 195/241 or better), with the stale snapshots refreshed from native in the same PR (corpus/wasm/records.lg and review-shapes.lg moved with let-go#1198 and the nth change; coercions.lg stays host-dependent).
+ F4 the four remaining overrides each cite the let-go issue that tracks their bug.
